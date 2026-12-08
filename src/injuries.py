@@ -145,7 +145,7 @@ def _effect(p, team, n, gp=None):
         w_cur = min(gp, n) / n if n else 0.0
     else:
         w_cur = p.gp_cur / n if n and p.team_cur == team else 0.0
-    w_last = min(p.gp_last / 82, 1.0) if p.team_last == team else 0.0
+    w_last = min(p.gp_last / p.games_last, 1.0) if p.team_last == team else 0.0
     return _value(p, (K * w_last + n * w_cur) / (K + n))
 
 
@@ -209,7 +209,7 @@ def arrivals(season, team_games, team_gp, rosters, out_ids=None, pt=None):
             p = pt.loc[pid]
             if pd.isna(p.team_cur) or p.team_cur == team:
                 continue  # still his team (injured, scratched, in the minors): the missing side's job
-            w_last = min(p.gp_last / 82, 1.0) if p.team_last == team else 0.0
+            w_last = min(p.gp_last / p.games_last, 1.0) if p.team_last == team else 0.0
             d_off, d_def = value(p, (K * w_last + min(gp, n)) / (K + n))
             if abs(d_off) + abs(d_def) < 0.002:
                 continue

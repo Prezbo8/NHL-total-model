@@ -11,6 +11,7 @@ import urllib.request
 
 import pandas as pd
 import paths
+from teams import season_games
 
 SKATERS = paths.data("skater_seasons.csv")
 LINEUPS = paths.data("opening_lineups.csv")
@@ -79,6 +80,7 @@ def player_table(season, min_season=2020, season_w=(1.0, 0.7, 0.4), offense=None
     out["gp_cur"] = cur.games_played.reindex(out.index).fillna(0)
     out["team_cur"] = cur.team.reindex(out.index)
     out["gp_last"] = last.games_played.reindex(out.index).fillna(0)
+    out["games_last"] = season_games(season - 1)  # last season's length (in_rating: share of last season he played)
     out["team_last"] = last.team.reindex(out.index)
     # ice time per game: this season once he has 5+ games, else last season
     toi_cur = (cur.icetime / cur.games_played).reindex(out.index)

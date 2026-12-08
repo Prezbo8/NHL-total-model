@@ -684,7 +684,7 @@ def today(day=None, preview=False):
     import elimination  # teams already out of the playoffs allow more goals (March-April; none out = no change)
     standings = health.attempt("NHL standings", elimination.standings, [])  # also the game notes' records and streaks
     try:
-        out_now = elimination.out_teams(standings) if standings else set()
+        out_now = elimination.out_teams(standings, season) if standings else set()
     except Exception as e:
         print(f"(elimination check skipped: {type(e).__name__}: {e})")
         out_now = set()

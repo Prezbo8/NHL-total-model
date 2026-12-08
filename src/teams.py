@@ -29,3 +29,9 @@ SECONDARY = {  # used for the second (home) team when both primaries look alike
     "SEA": "#99D9D9", "STL": "#FCB514", "TBL": "#FFFFFF", "TOR": "#FFFFFF", "UTA": "#010101", "VAN": "#FFFFFF",
     "VGK": "#333F42", "WSH": "#041E42", "WPG": "#AC162C",
 }
+
+
+def season_games(season):
+    """Regular-season games per team in a season (start year): 56 in 2020-21 (COVID), 82 from 2021-22, 84 from 2026-27
+    (the 2025 CBA). tests/check_model.py checks it against the NHL schedule (data/game_starts.csv): a new length goes here."""
+    return 56 if season == 2020 else 82 if season < 2026 else 84
