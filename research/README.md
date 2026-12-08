@@ -104,5 +104,5 @@ save % instead of GSAx, betting the day's top P(7+) or unflagged high-P(7+) game
 
 - **75 settled picks:** `src/rule_check.py` runs the SLAM rule check by itself (current rule vs combined 5v5 > 4.20).
 - **100 settled picks:** live SLAM/1U by pace third (`pace.py`).
-- **~1,000 live games (about late February):** re-run `p7_live.py`: is the calibration slope still above 1 (spread too narrow)?
+- **~1,000 live games (about late February):** re-run `p7_live.py`: is the calibration slope still above 1 (spread too narrow)? Scheduled: `.github/workflows/p7-recheck.yml` counts the games every day and, at 1,000, runs it and posts the result as a GitHub issue (then turns itself off).
 - **End of season:** recheck goalie shrink 150 (K / REGRESS tested Oct 10 2026: keep; shrink 150 rechecked Nov 5 2026 with 2026-27 so far: keep 200, `goalie_shrink.py`).

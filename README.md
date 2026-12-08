@@ -84,7 +84,7 @@ Every idea tested so far (adopted, kept or rejected, with the numbers) is listed
 
 ```
 .github/workflows/            daily.yml (hourly run) + moneypuck.yml (once-a-day MoneyPuck data) + keeper.yml (starts both on time)
-                              + tests.yml (checks) + monthly.yml (check-up)
+                              + tests.yml (checks) + monthly.yml (check-up) + p7-recheck.yml (one-time research check)
 .github/scripts/              next_slot.py (the keeper's next slot) + summary.py (every run's last step: Summary)
 src/                          everything the daily run uses
   model.py                      entry points: `today` projects, flags and logs (hourly); `stats` = the once-a-day run; also the original model

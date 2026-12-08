@@ -1,0 +1,105 @@
+name: P(7+) re-check
+
+# One-time research check (research/README.md, "Open checkpoints"): once this season has 1,000 finished live games,
+# re-runs research/studies/p7_live.py (is P(7+)'s spread still too narrow?) and posts the result as a GitHub issue.
+# Report only: nothing in the model changes. Runs every day (GitHub's scheduler here skips or delays about half its
+# fires, so a daily schedule catches up within a day or two); until 1,000 games it only counts them (~30 s). After
+# posting the issue it turns itself off. The last step (Summary) says what the run did, in the log and on the run's page.
+on:
+  schedule:
+    - cron: "41 14 * * *"   # 9:41 AM EST
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+  actions: write   # to turn this workflow off once the issue is posted
+
+concurrency:
+  group: p7-recheck
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TZ: America/New_York
+      RUN_SUMMARY: /tmp/run_summary.txt   # each step adds what it did; the last step prints it (.github/scripts/summary.py)
+      MIN_GAMES: "1000"
+      TITLE: "P(7+) re-check at 1,000 live games"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install
+        run: pip install "pandas==3.0.6" "numpy==2.5.3"
+
+      - name: Count this season's finished games (and skip if the issue is already posted)
+        id: need
+        run: |
+          n=$(python -c "import sys; sys.path.insert(0, 'research/studies'); import p7_live; print(len(p7_live.live_games(0)))")
+          posted=$(gh issue list --state all --limit 1000 --json title --jq '.[].title' | grep -Fxc "$TITLE" || true)
+          echo "$n finished live games with a P(7+); issue already posted: $posted"
+          if [ "$posted" != "0" ]; then echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "– Already posted (issue \"$TITLE\"): nothing to do" >> "$RUN_SUMMARY"
+          elif [ "$n" -lt "$MIN_GAMES" ]; then echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "– $n of $MIN_GAMES finished live games so far: not yet" >> "$RUN_SUMMARY"
+          else echo "run=true" >> "$GITHUB_OUTPUT"; echo "games=$n" >> "$GITHUB_OUTPUT"
+            echo "✓ $n finished live games: running the re-check" >> "$RUN_SUMMARY"
+          fi
+
+      - name: Restore MoneyPuck data (cached by the daily run)
+        if: steps.need.outputs.run == 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            data/moneypuck_games.csv
+            data/moneypuck_games.csv.modified
+          key: moneypuck-${{ github.run_id }}
+          restore-keys: moneypuck-
+
+      - name: Game data (the copy the once-a-day stats run saved; downloaded only if there's no copy at all)
+        if: steps.need.outputs.run == 'true'
+        run: python -c "import sys, os; sys.path.insert(0, 'src'); import model; os.path.exists(model.DATA) or model.refresh_data(); assert os.path.exists(model.DATA)"
+
+      - name: Run the study and post it as an issue
+        id: post
+        if: steps.need.outputs.run == 'true'
+        env:
+          GAMES: ${{ steps.need.outputs.games }}
+        run: |
+          set -o pipefail
+          python -u research/studies/p7_live.py | tee /tmp/p7.txt
+          {
+            echo "This season's live P(7+) check, re-run at $GAMES finished games (\`research/studies/p7_live.py\`; first run Dec 8 2026 at 477 games)."
+            echo
+            echo "**What to look at:** section 3, the calibration line. On Dec 8 the live slope was 2.00 (90% range 1.03..2.88) vs 0.85 in the 2023-26 backtest, and 0 of the 12 games under 40% went 7+. If the slope's range is still all above 1, P(7+) spreads games too little (high-P(7+) games go 7+ even more often than it says) and widening it is worth a study. If the range now includes 1, the Dec 8 slope was noise: no change."
+            echo
+            echo "Report only: nothing in the model changed. Record the verdict in \`research/README.md\` (the \`p7_live.py\` row and the open checkpoint). This workflow has turned itself off; \`.github/workflows/p7-recheck.yml\` can be deleted."
+            echo
+            echo '```'
+            cat /tmp/p7.txt
+            echo '```'
+          } > /tmp/body.md
+          gh issue create --title "$TITLE" --body-file /tmp/body.md
+          echo "✓ Posted the issue \"$TITLE\"" >> "$RUN_SUMMARY"
+
+      - name: Turn this workflow off (its job is done)
+        if: steps.post.outcome == 'success'
+        run: |
+          gh workflow disable p7-recheck.yml --repo "$GITHUB_REPOSITORY"
+          echo "✓ Turned this workflow off" >> "$RUN_SUMMARY"
+
+      - name: Summary (what this run did and how it ended; also on the run's page)
+        if: ${{ always() }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          python3 .github/scripts/summary.py "P(7+) re-check: once this season has 1,000 finished games, re-runs the live P(7+) check and posts it as a GitHub issue (report only: nothing in the model changes)" \
+            || echo "Result: ${{ job.status }} (the summary script failed)"
