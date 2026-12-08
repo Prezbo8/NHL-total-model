@@ -412,6 +412,7 @@ made, closed, open_alert = [], [], []
 health._gh = lambda *a: (made.append(a[a.index("--title") + 1]) if a[:2] == ("issue", "create") else closed.append(a[2]) if a[:2] == ("issue", "close") else None,
                          type("R", (), {"returncode": 0, "stdout": json.dumps(open_alert) if a[:2] == ("issue", "list") else ""})())[1]
 json.dump({"at": "2026-11-03 15:58 EST", "failed": []}, open(health.LAST_STATUS, "w"))
+_lf, health.last_finished = health.last_finished, lambda: json.load(open(health.LAST_STATUS))["at"]
 health.stale("failure", now=datetime.datetime(2026, 11, 3, 16, 30, tzinfo=health.ET))  # 32 min since the last finished run
 health.stale("failure", now=datetime.datetime(2026, 11, 3, 18, 33, tzinfo=health.ET))  # 2.6 h (Nov 3 2026 timeouts)
 open_alert.append({"title": health.RUN_ALERT, "number": 9})
@@ -419,6 +420,12 @@ health.stale("cancelled", now=datetime.datetime(2026, 11, 3, 19, 0, tzinfo=healt
 health.stale("success")
 check("no finished run for 2+ h opens one run alert (not after one bad run); a good run closes it",
       made == [health.RUN_ALERT] and closed == ["9"], f"{made} {closed}")
+health.last_finished = _lf
+json.dump({"at": "2099-01-01 00:00 EST", "failed": []}, open(health.LAST_STATUS, "w"))  # this run's own fresh copy
+_main_at = health.last_finished()
+check("run alert counts from the last run whose results reached main (its committed data/last_run_status.json), not this "
+      "run's own fresh copy: a run that fails after projecting (dashboard build, push) still alerts",
+      bool(_main_at) and not _main_at.startswith("2099"), str(_main_at))
 
 print("goalie + injury confirmations (offline)")
 import confirm
