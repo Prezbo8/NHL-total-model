@@ -151,6 +151,12 @@ jobs:
           git add -u
           git add data
           git add docs
+          # the run alert counts from main's copy of the run status (health.last_finished): a run whose dashboard didn't
+          # build pushes its results but not a fresh status, so a run of broken builds still opens "Model runs failing"
+          if [ "${{ steps.rebuild-dashboard.outcome }}" != "success" ]; then
+            git checkout HEAD -- data/last_run_status.json 2>/dev/null || true
+            echo "⚠ Dashboard build failed: results pushed without a fresh run status (the run alert still counts this run as failed)" >> "$RUN_SUMMARY"
+          fi
           if git diff --cached --quiet; then
             echo "no changes to push"; echo "– Nothing changed since the last run: no new commit" >> "$RUN_SUMMARY"
           else

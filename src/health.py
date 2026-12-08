@@ -139,8 +139,8 @@ def alert():
 def last_finished():
     """When the latest run whose results reached main finished: data/last_run_status.json as committed on main. This
     run's own copy can't be used: a run that fails after projecting (dashboard build, push) has already written a fresh
-    one, which would hide the failure (Dec 8 2026 audit). Falls back to the local copy if git can't reach main; None =
-    no record."""
+    one, which would hide the failure (Dec 8 2026 audit); daily.yml doesn't commit it when the dashboard build failed.
+    Falls back to the local copy if git can't reach main; None = no record."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     try:
         subprocess.run(["git", "fetch", "-q", "--depth=1", "origin", "main"], cwd=root, check=True, capture_output=True, timeout=60)

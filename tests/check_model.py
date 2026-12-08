@@ -430,7 +430,7 @@ health.last_finished = _lf
 json.dump({"at": "2099-01-01 00:00 EST", "failed": []}, open(health.LAST_STATUS, "w"))  # this run's own fresh copy
 _main_at = health.last_finished()
 check("run alert counts from the last run whose results reached main (its committed data/last_run_status.json), not this "
-      "run's own fresh copy: a run that fails after projecting (dashboard build, push) still alerts",
+      "run's own fresh copy: a run whose push fails still alerts",
       bool(_main_at) and not _main_at.startswith("2099"), str(_main_at))
 
 print("goalie + injury confirmations (offline)")
@@ -897,6 +897,12 @@ check("Elim column: only on days with an eliminated team (tooltip, 8 breakdown c
       ">Elim<" not in _plain and "colspan='7'>Projection breakdown" in _plain and _late.count(">Elim<") >= 2
       and "colspan='8'>Projection breakdown" in _late and "+4.4%" in _late, f"{_plain.count('>Elim<')} / {_late.count('>Elim<')}")
 _dsrc = open(dashboard.__file__, encoding="utf-8").read()
+_dy = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "daily.yml"), encoding="utf-8").read()
+_cp = _dy.split("- name: Commit and push results", 1)[1].split("- name:", 1)[0]
+check("daily.yml: a run whose dashboard build failed pushes its results but not a fresh run status (so the run alert still "
+      "counts it as failed), undone before anything is committed",
+      "steps.rebuild-dashboard.outcome }}\" != \"success\"" in _cp and "git checkout HEAD -- data/last_run_status.json" in _cp
+      and _cp.index("git checkout HEAD -- data/last_run_status.json") < _cp.index("git commit"), _cp[:120])
 check("site: the stale-run warning uses 2.5 h in game hours and 12 h overnight; the backtest call rates say how their tier cutoffs were cut",
       "? 2.5 : 12" in _dsrc and all("cut only from the two seasons before" in dashboard.CALL_HISTORY[c] for c in dashboard.CALL_HISTORY))
 

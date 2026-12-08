@@ -1228,7 +1228,7 @@ def record(d):
                 "🔨 SLAM": "Flagged picks the last pre-game call made a SLAM, at the closing line.",
                 "1U": "Flagged picks the last pre-game call made a 1U, at the closing line.",
                 "PASS": "Flagged picks the last pre-game call made a PASS (no bet): how they would have done at the closing line.",
-                "AVOID": "Flagged picks the last pre-game call made an AVOID because both teams faced strong goalies (no bet): how they would have done at the closing line."}
+                "AVOID": "Flagged picks the last pre-game call made an AVOID because both teams faced a Strong or Good goalie (no bet): how they would have done at the closing line."}
     tiles_html = lambda ts, tips: "".join(f"<div class='tile'><div class='label'>{tip(a, tips.get(a), 'tl')}</div><div class='num-big'>{b}</div>"
                                           f"<div class='muted'>{c_}</div></div>" for a, b, c_ in ts)
     tr = tracked_bets(d)
