@@ -6,8 +6,11 @@ team-days, the misses are tiebreakers caught a day or two later). Nothing happen
 """
 import json
 import urllib.request
+from datetime import date
 
 import model as m
+import split_model as sm
+from teams import season_games
 
 SCORE, ALLOW = 0.99, 1.044  # out team's own goals / goals it allows (2021-26 walk-forward factors, shrunk halfway)
 URL = "https://api-web.nhle.com/v1/standings/now"
@@ -18,12 +21,14 @@ def standings():
     return json.load(urllib.request.urlopen(m.fetch(URL), timeout=30))["standings"]
 
 
-def out_teams(rows=None):
-    """Set of team abbreviations already eliminated, from the NHL standings (rows = the API's 'standings' list)."""
+def out_teams(rows=None, season=None):
+    """Set of team abbreviations already eliminated, from the NHL standings (rows = the API's 'standings' list). season
+    (start year, default today's) sets the games left: teams.season_games (84 from 2026-27)."""
     if rows is None:
         rows = standings()
+    games = season_games(sm.season_of(date.today()) if season is None else season)
     t = [{"team": r["teamAbbrev"]["default"], "conf": r["conferenceAbbrev"], "div": r["divisionAbbrev"], "pts": r["points"],
-          "maxp": r["points"] + 2 * (82 - r["gamesPlayed"]), "e": r.get("clinchIndicator") == "e"} for r in rows]
+          "maxp": r["points"] + 2 * (games - r["gamesPlayed"]), "e": r.get("clinchIndicator") == "e"} for r in rows]
     out = set()
     for x in t:
         conf = [y for y in t if y["conf"] == x["conf"]]

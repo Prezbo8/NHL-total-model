@@ -14,6 +14,7 @@ import pandas as pd
 
 import model as m
 import paths
+from teams import season_games
 
 SPEED = paths.data("team_speed.csv")
 SPEED_DETAIL = "https://api-web.nhle.com/v1/edge/team-skating-speed-detail/{}/{}/2"
@@ -68,7 +69,7 @@ def z_prev(games, carry_from=None):
     n = pd.concat([games[["season", "home"]].rename(columns={"home": "team"}),
                    games[["season", "away"]].rename(columns={"away": "team"})]).value_counts().rename("n").reset_index()
     sp = sp.merge(n, on=["season", "team"], how="left")
-    sp["n"] = sp.n.fillna(82)
+    sp["n"] = sp.n.fillna(sp.season.map(season_games))
     sp["fast"] = (sp.bursts22 + sp.bursts20_22) / sp.n
     sp["z"] = sp.groupby("season").fast.transform(lambda v: (v - v.mean()) / v.std())
     code = lambda s, t: CARRY.get(t, t) if carry_from is None or s + 1 >= carry_from else t

@@ -246,6 +246,16 @@ _rows = ([_st(f"A{i}", "A", 78, 100) for i in range(3)] + [_st(f"M{i}", "M", 78,
          + [_st("OUT", "A", 80, 90), _st("CLOSE", "A", 78, 93), _st("FLAG", "M", 78, 80, "e")])
 check("eliminated: on points (8 conference + 3 division above its max) or the NHL 'e' flag",
       elimination.out_teams(_rows) == {"OUT", "FLAG"}, str(sorted(elimination.out_teams(_rows))))
+from teams import season_games
+_ids = pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "game_starts.csv")).gameId
+_reg = _ids[(_ids // 10000) % 100 == 2]
+_len = {int(s): 2 * int(n) / (31 if s == 2020 else 32) for s, n in (_reg // 1000000).value_counts().items()}
+_alive = [_st(f"A{i}", "A", 78, 100) for i in range(3)] + [_st(f"M{i}", "M", 78, 100) for i in range(5)] + [_st("NEAR", "A", 80, 93)]
+check("season length (teams.season_games) = the NHL schedule's (data/game_starts.csv) every season, 84 from 2026-27; elimination "
+      "counts games left from it: 93 points after 80 games is out of an 82-game season, alive in an 84-game one",
+      all(season_games(s) == g for s, g in _len.items()) and _len.get(2026) == 84 and _len.get(2025) == 82
+      and elimination.out_teams(_alive, 2025) == {"NEAR"} and elimination.out_teams(_alive, 2026) == set(),
+      f"schedule {_len}, 2025 {sorted(elimination.out_teams(_alive, 2025))}, 2026 {sorted(elimination.out_teams(_alive, 2026))}")
 check("eliminated factors: out team x0.99, its opponent x1.044", elimination.factors(True, False) == (0.99, 1.044)
       and elimination.factors(False, False) == (1.0, 1.0) and abs(elimination.factors(True, True)[0] - 0.99 * 1.044) < 1e-12)
 
@@ -274,7 +284,7 @@ _d = pt[(pt.position == "D") & (pt.toi_pg > 0)].iloc[0]
 _fw = pt[(pt.position != "D") & (pt.toi_pg > 0)].iloc[0]
 _ed, _ef = injuries._effect(_d, _d.team_cur, 10, 10), injuries._effect(_fw, _fw.team_cur, 10, 10)
 def _raw(p_):  # the formula before D_OFF, for a player with 10 of his team's 10 games this season
-    w_last = min(p_.gp_last / 82, 1.0) if p_.team_last == p_.team_cur else 0.0
+    w_last = min(p_.gp_last / p_.games_last, 1.0) if p_.team_last == p_.team_cur else 0.0
     return p_.toi_pg / injuries.SKATER_SECONDS * (p_.f - players.REPLACEMENT[0]) * (injuries.K * w_last + 10) / (injuries.K + 10)
 check("injuries: a missing defenseman's offense effect counts at 1/6 (D_OFF), a forward's in full; the defense side is unchanged",
       abs(_ed[0] - _raw(_d) * injuries.D_OFF) < 1e-12 and abs(_ef[0] - _raw(_fw)) < 1e-12 and injuries.D_OFF == 1 / 6,
@@ -288,7 +298,7 @@ _ros = {_t: {_b.playerId: "Back Guy"}}
 _ar = injuries.arrivals(2026, {_t: 20}, {(_t, _b.playerId): 0, (_t, _x.playerId): 10}, _ros, pt=pt).get(_t, {})
 _all = injuries.arrivals(2026, {_t: 20}, {(_t, _b.playerId): 20}, _ros, pt=pt).get(_t, {})
 _out = injuries.arrivals(2026, {_t: 20}, {(_t, _b.playerId): 0}, _ros, {_t: {_b.playerId}}, pt=pt).get(_t, {})
-_w_x = (injuries.K * (min(_x.gp_last / 82, 1.0) if _x.team_last == _t else 0.0) + 10) / (injuries.K + 20)
+_w_x = (injuries.K * (min(_x.gp_last / _x.games_last, 1.0) if _x.team_last == _t else 0.0) + 10) / (injuries.K + 20)
 check("returning players (injuries.arrivals): back after missing all 20 games = +20/35 of him, played all 20 = nothing, out tonight = "
       "nothing, no club stats = skipped; a player now on another team comes off his old team by his in_rating (+ shown as traded)",
       len(_ar.get("back", [])) == 1 and _ar["back"][0][3] == "back" and abs(_ar["back"][0][1] - _val(_b, 20 / 35)) < 1e-9
