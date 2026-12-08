@@ -30,7 +30,7 @@ Every study uses 2020-21+ data only and judges changes on **both** opening and c
 |---|---|---|
 | `close_p7_seasons.py` | Should P(7+) use closeness (\|home − away projection\|) as well as the projected total? | **Adopted Oct 8 2026.** Better every season since 2023-24 and better calibrated by closeness (evenly matched games get more OT, shootout and empty-net goals). Flags and calls unchanged. |
 | `close_games.py` | Do evenly matched games go 7+ more often? | Yes, slightly: even games +0.09 vs projection, lopsided −0.06; led to the study above. No pattern in SLAM/1U. |
-| `p7_calibration.py` | Is P(7+) calibrated? | Produces the backtest bins on the dashboard's calibration chart (`dashboard.CALIBRATION_BACKTEST`). Re-run after any P(7+) change. |
+| `p7_calibration.py` | Is P(7+) calibrated? | Produces the backtest bins on the dashboard's calibration chart (`dashboard.CALIBRATION_BACKTEST`); Tests checks them against the current model every push (Dec 8 2026). |
 | `injury_backtest.py` | Is the injury/lineup adjustment the right size? | **Kept** (on who actually dressed, 2021-26). |
 | `injury_scale.py` | 1.0× vs 1.15× vs 1.3× injury strength | Effect measures ~1.2× every season; the range includes 1.0 and bets barely move. |
 | `injury_115.py` | 1.0× vs 1.15×, projection accuracy first | **Adopted Oct 10 2026 (`injuries.SCALE = 1.15`).** Better team-goal accuracy in all 5 seasons and in 4 of 5 for big-injury games; P(7+) slightly better; SLAM+1U +1.2u at close. |

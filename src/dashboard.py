@@ -71,7 +71,7 @@ TIPS = {
     "Rank adj": "Total rank after correcting every stat for the schedule behind it (last season's opponents count as ~10 games, this season's games 1 each). ↑/↓ = places gained/lost vs the raw rank. Display only: projections use the raw ratings.",
     "Rank DEF PK": "Power-play goals it allows: penalty-kill quality × how many penalties it takes. Rank 1 = fewest.",
     "Proj": "Projected goals = (5v5 + PP + Oth) × goalie × back-to-back × team speed × injury adjustments.",
-    "HIGH": "Projected 3.09+ goals (top 40% of last season's team projections). An OVER FLAG needs both teams HIGH.",
+    "HIGH": "Projected {cutoff:.3f}+ goals (the high-scoring cutoff: top 40% of last season's team projections). An OVER FLAG needs both teams HIGH.",
     "Confirmed": "Starter confirmed (DailyFaceoff). Refreshed every run.",
     "Likely": "Starter expected but not confirmed yet (DailyFaceoff).",
     "Projected": "Starter not announced yet: DailyFaceoff's guess, or this team's usual recent starter.",
@@ -127,7 +127,7 @@ def call(r, flagged):
     """'SLAM' / '1U' / 'PASS' / 'AVOID' for a game. Over % at 6/6.5 lines, 2021-26, tier cutoffs from the two seasons before
     each one (walk_forward_tiers.py, Nov 10 2026), open / close: SLAM (flagged + both teams good/great at 5v5) 56% / 58%;
     1U (flagged + one team great at 5v5) 63% / 61%; PASS (other flagged) 47.5% / 49%; AVOID (not flagged, or both teams
-    facing strong goalies) 47% / 49%."""
+    facing a Strong or Good goalie) 47% / 49%."""
     if not flagged:
         return "AVOID"
     saved = getattr(r, "call", None)  # paper-log rows: the call as made at the time (paper.py "call" / "call_now")
@@ -648,7 +648,7 @@ def team_row(abbr, proj, cutoff, goalie, goalie_now=None, b2b=False, score=None,
     right = (f"<div class='score'>{tip(str(score), f'{tname} scored {score}. The model projected {proj:.2f} before the game.', 'tr')}"
              f"<small>proj {proj:.2f}{' · HIGH' if hot else ''}</small></div>" if score is not None else
              f"<div class='pg'><b>{tip(f'{proj:.2f}', f'{tname} projected goals tonight (high-scoring cutoff: {cutoff:.2f}).', 'tr')}</b>"
-             f"{'<span class=hot-tag>' + tip('HIGH', cls='tr') + '</span>' if hot else ''}</div>")
+             f"{'<span class=hot-tag>' + tip('HIGH', TIPS['HIGH'].format(cutoff=cutoff), 'tr') + '</span>' if hot else ''}</div>")
     on_b2b = str(b2b).strip().lower() in ("true", "1", "1.0")  # CSV may hold bools, strings or floats
     tag = f"<span class='b2b'>{tip('B2B', TIPS['B2B tag'])}</span>" if on_b2b else ""
     return f"""<div class='team'>
@@ -1691,6 +1691,7 @@ def calibration_bins(p7, hit):
 
 CAL_MIN_GAMES = 10
 CALIBRATION_BACKTEST = [  # (bin label, games, mean predicted P(7+), share that went 7+): research/studies/p7_calibration.py
+    # (tests.yml checks these against the current model every push and prints new numbers when they drift)
     ("under 40%", 617, 0.3830, 0.3938),
     ("40%–45%", 1757, 0.4258, 0.4405),
     ("45%–50%", 1276, 0.4706, 0.4647),

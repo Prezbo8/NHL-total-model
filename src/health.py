@@ -4,7 +4,7 @@ attempt() retries a source with growing waits (15 s, 45 s, 1.5 min, 3 min) insid
 run, so one dead site can't stall the run. If a source still fails, finish() writes data/.retry and the
 workflow starts another run 5 minutes later, again and again until every source works (only from 11 AM to
 11 PM Eastern, RETRY_HOURS: overnight a failure would mean a run every 5 minutes until morning, and the morning
-runs redo everything anyway). A source that fails 2 runs in a row opens a GitHub
+runs redo everything anyway). A source that fails 2 runs in a row (DailyFaceoff: 6) opens a GitHub
 issue (you get GitHub's email / app notification); the issue closes itself when the source recovers.
 
   python3 src/health.py alert    # open / close the GitHub issues from data/source_health.json
@@ -26,6 +26,8 @@ LAST_STATUS = paths.data("last_run_status.json")  # the latest run's outcome, fo
 WAITS = [15, 45, 90, 180]
 BUDGET = int(os.environ.get("NHL_RETRY_BUDGET", 15 * 60))  # total seconds per run of retry waiting + failed tries (Tests: 120)
 ALERT_AFTER = 2           # consecutive failed runs before an alert
+ALERT_AFTER_SOURCE = {"DailyFaceoff goalies": 6, "DailyFaceoff lineups": 6}  # DailyFaceoff refuses GitHub (403) for 5-20 min a
+# few times a week: alert only after ~30 min (Nov 14-Dec 5 2026: 36 of its 40 alerts closed within 19 min; 4 lasted 3-8 h)
 STALE_AFTER = 2 * 3600    # run alert: this run failed and no run has finished for this long
 RUN_ALERT = "Model runs failing"
 NO_RETRY = {"Supabase", "Daily stats"}   # alerts, but rerunning the hourly job wouldn't fix them
@@ -121,7 +123,7 @@ def alert():
     _gh("label", "create", "source-alert", "--color", "d93f0b", "--description", "A data source keeps failing")
     for name, s in state.items():
         title = f"Data source failing: {name}"
-        if s.get("consecutive_failures", 0) >= ALERT_AFTER and title not in open_issues:
+        if s.get("consecutive_failures", 0) >= ALERT_AFTER_SOURCE.get(name, ALERT_AFTER) and title not in open_issues:
             body = (f"**{name}** has failed {s['consecutive_failures']} runs in a row (last at {s.get('last_failed')}).\n\n"
                     f"Last error: `{s.get('last_error')}`\n\nThe model keeps retrying every 5 minutes and uses its other "
                     f"sources meanwhile. This issue closes itself when {name} works again.")
