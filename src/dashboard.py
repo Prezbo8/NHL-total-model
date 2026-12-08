@@ -1730,6 +1730,7 @@ def calibration(s):
           f"<text class='cal-ax' x='{X(d1) - 4:.1f}' y='{Y(d1) - 6:.1f}' text-anchor='end'>perfect</text>"
           f"<text class='cal-ax' x='{(L + W - R) / 2:.0f}' y='{H - 6}' text-anchor='middle'>Model P(7+)</text>"
           f"<text class='cal-ax' transform='rotate(-90)' x='{-(T + H - B) / 2:.0f}' y='12' text-anchor='middle'>Went 7+</text>")
+    ends = []  # each line's end label: [name, x, y]
     for name, cls, shape, pts in series:
         if not pts:
             continue
@@ -1741,8 +1742,11 @@ def calibration(s):
             mark = (f"<circle class='{cls}' cx='{x:.1f}' cy='{y:.1f}' r='5'/>" if shape == "circle" else
                     f"<rect class='{cls}' x='{x - 4.5:.1f}' y='{y - 4.5:.1f}' width='9' height='9' rx='1.5'/>")
             g += f"<g class='tip cal-pt' tabindex='0' data-tip='{e(t)}'><circle class='cal-hit' cx='{x:.1f}' cy='{y:.1f}' r='12'/>{mark}</g>"
-        lx, ly = xy[-1]
-        g += f"<text class='cal-lbl' x='{lx + 10:.1f}' y='{ly + 4:.1f}'>{e(name)}</text>"
+        ends.append([name, xy[-1][0] + 10, xy[-1][1] + 4])
+    if len(ends) == 2 and abs(ends[0][2] - ends[1][2]) < 14:  # the two end labels would overlap: 14 px apart
+        mid, (up, down) = (ends[0][2] + ends[1][2]) / 2, sorted(ends, key=lambda x: x[2])
+        up[2], down[2] = mid - 7, mid + 7
+    g += "".join(f"<text class='cal-lbl' x='{x:.1f}' y='{y:.1f}'>{e(n)}</text>" for n, x, y in ends)
     legend = "".join(f"<span class='cal-key'><svg width='12' height='12'>{'<circle cx=6 cy=6 r=5' if sh == 'circle' else '<rect x=1.5 y=1.5 width=9 height=9 rx=1.5'} class='{c}'/></svg>{e(n)}"
                      f"{'' if pts else f' <span class=muted>(no group with {CAL_MIN_GAMES}+ games yet)</span>'}</span>" for n, c, sh, pts in series)
     lv = {b[0]: b for b in live}
