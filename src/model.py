@@ -777,16 +777,14 @@ def today(day=None, preview=False):
     except Exception as e:
         print(f"(couldn't compute injury adjustments: {e}; projecting without them)")
         inj, have_injuries = {}, False
-    # the other half: players back from missing games or new in a trade, players traded away (injuries.arrivals)
-    rosters = {t: lu["names"] for t, lu in lineup_info.items() if lu.get("names")}
+    # the other half: players back from missing games or new in a trade, players traded away (injuries.arrivals).
+    # Credit only for skaters in DailyFaceoff's lineup (lineups.dressed): tonight's, or last game's until tonight's is posted.
+    # No usable lineup = an empty roster: no back / new credit for that team, traded-away players still come off.
     back = {}
     if have_injuries:
-        for t in playing:
-            if t not in rosters:  # no usable DailyFaceoff lineup: the official NHL roster (minus who's out) stands in
-                try:
-                    rosters[t] = {pid: nm for pid, nm, _ in lineups.nhl_roster(t)}
-                except Exception as e:
-                    print(f"(no NHL roster for {t}: {e}; no returning-player adjustment for it)")
+        rosters = {t: lineups.dressed(lineup_info.get(t)) for t in playing}
+        if [t for t in playing if not rosters[t]]:
+            print(f"(no DailyFaceoff lineup for {', '.join(t for t in playing if not rosters[t])}: no returning-player credit)")
         try:
             back = injuries.arrivals(season, tg, team_gp, rosters, {t: v.get("ids", set()) for t, v in inj.items()})
         except Exception as e:

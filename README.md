@@ -41,7 +41,7 @@ then adjusted for:
 - **Starting goalie**: goals saved above expected, calibrated so ratings match how goalies actually play
 - **Back-to-backs**: tired team −8% scoring, its opponent +6.5%
 - **Team skating speed** (NHL EDGE, last season's 20+ mph bursts): +2% own scoring and −1.7% to the opponent per step above average
-- **Injuries and lineups**: injured, suspended or scratched regulars replaced by a replacement-level player (effect sized 1.15×, from the backtest on who dressed); players back from missing games or new in a trade get back the part of them the season-long team rating hasn't seen, and players traded away come off their old team (better-than-replacement players only; research/studies/returning_players.py)
+- **Injuries and lineups**: injured, suspended or scratched regulars replaced by a replacement-level player (effect sized 1.15×, from the backtest on who dressed); players back from missing games or new in a trade (if they're in DailyFaceoff's lineup) get back the part of them the season-long team rating hasn't seen, and players traded away come off their old team (better-than-replacement players only; research/studies/returning_players.py)
 - **Eliminated teams** (from about March): a team already out of the playoffs allows ~4% more goals and scores 1% fewer
 
 Only data from the 2020-21 season onward is used.

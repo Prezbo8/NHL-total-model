@@ -51,6 +51,14 @@ def nhl_roster(abbr):
             for grp in ("forwards", "defensemen") for p in r.get(grp, [])]
 
 
+def dressed(lu):
+    """{NHL id: name} of the roster players DailyFaceoff lists in a team's lineup (outs()' entry): tonight's lineup, or last
+    game's until tonight's is posted. Only they get returning-player credit (injuries.arrivals): the backtest credited only
+    who actually dressed, and while the lineup is last game's its scratches aren't marked out. No lineup = nobody."""
+    gone = {pid for pid, _, _ in (lu or {}).get("missing", [])}
+    return {pid: name for pid, name in ((lu or {}).get("names") or {}).items() if pid not in gone}
+
+
 def outs(day, teams):
     """For each team playing: ({players on the roster but not in the projected lineup}, lineup info).
     Returns {abbr: {"missing": [(nhl_id, name, reason)], "gtd": [names], "source": str, "updated": str, "roster": [nhl_ids],

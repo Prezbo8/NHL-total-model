@@ -296,6 +296,15 @@ check("returning players (injuries.arrivals): back after missing all 20 games = 
       and not _all.get("back") and not _out.get("back") and _t not in injuries.arrivals(2026, {_t: 20}, {}, _ros, pt=pt)
       and len(_ar.get("traded", [])) == 1 and abs(_ar["traded"][0][1] - _val(_x, _w_x)) < 1e-9,
       f"{_b['name']} ({_t}) {_ar.get('back')}, {_x['name']} traded {_ar.get('traded')}")
+_nw = _good[_good.gp_cur >= injuries.TRADE_GP].iloc[0]
+_tn = next(t for t in ("SEA", "BOS") if t != _nw.team_last)
+_new = injuries.arrivals(2026, {_tn: 20}, {(_tn, _nw.playerId): 0}, {_tn: {_nw.playerId: "New Guy"}}, pt=pt).get(_tn, {})
+_none = injuries.arrivals(2026, {_t: 20}, {(_t, _b.playerId): 0, (_t, _x.playerId): 10}, {_t: {}}, pt=pt).get(_t, {})
+check("returning players: new in a trade also gets K/(K+n) (20/35 + 15/35 = all of him); no lineup (empty roster) = no back / new "
+      "credit, but a traded-away player still comes off",
+      len(_new.get("back", [])) == 1 and _new["back"][0][3] == "new" and abs(_new["back"][0][1] - _val(_nw, 1.0)) < 1e-9
+      and not _none.get("back") and len(_none.get("traded", [])) == 1,
+      f"{_nw['name']} -> {_tn} {_new.get('back')}; no lineup {_none}")
 from types import SimpleNamespace
 _bline = dashboard.back_in(SimpleNamespace(away="CAR", home="FLA", proj_away=3.2, proj_home=3.0, home_back=None,
                                         away_back="Mikko Rantanen (new)|0.0700|0.0040; Depth Guy (back)|0.0020|0.0000"))
@@ -308,9 +317,13 @@ lineups.team_slugs = lambda day: {"EDM": "x"}
 lineups.projected_lineup = lambda slug: {"dressed": [(m.norm_name("Matthew Savoie"), 93, "Matthew Savoie")]
                                          + [(f"player {i}", i, f"Player {i}") for i in range(17)], "ir": [], "gtd": [], "source": "", "updated": ""}
 lineups.nhl_roster = lambda t: [(1, "Matt Savoie", 22), (2, "Player 3", 3), (3, "Zach Hyman", 18)]
-lo2 = lineups.outs("2026-10-15", ["EDM"])["EDM"]["missing"]
+_eo = lineups.outs("2026-10-15", ["EDM"])["EDM"]
+lo2 = _eo["missing"]
 lineups.team_slugs, lineups.projected_lineup, lineups.nhl_roster = _lu
 check("DailyFaceoff nickname (Matthew = NHL Matt Savoie) is not a scratch", [n for _, n, _ in lo2] == ["Zach Hyman"], str(lo2))
+check("returning-player credit only for DailyFaceoff's listed skaters (lineups.dressed): Hyman, not listed, gets none; no lineup = nobody",
+      lineups.dressed(_eo) == {1: "Matt Savoie", 2: "Player 3"} and lineups.dressed(None) == {} and lineups.dressed({}) == {},
+      str(lineups.dressed(_eo)))
 bl = {"COL": [{"name": "A", "status": "in", "impact": 0.05}, {"name": "B", "status": "out", "impact": 0.03}]}
 lc = injuries.lineup_changes(bl, {"COL": {"off": [{"name": "A", "status": ""}, {"name": "B", "status": "in"}], "def": []}}, {}, "1:00 PM")
 check("lineup flag: no lineup posted is not a change, out -> in is", [c["name"] for c in lc.get("COL", [])] == ["B"])

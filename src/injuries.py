@@ -173,7 +173,8 @@ def arrivals(season, team_games, team_gp, rosters, out_ids=None, pt=None):
               in_rating, like a missing player
 
     Only players better than a replacement player count (GOOD_ONLY), at the injury adjustment's size (SCALE).
-    rosters: {team: {NHL id: name}} tonight; out_ids: {team: {NHL ids out tonight}} (adjustments()' 'ids'); team_gp:
+    rosters: {team: {NHL id: name}} of the skaters in DailyFaceoff's lineup (lineups.dressed; {} = no lineup: no back / new
+    credit, traded-away players still come off); out_ids: {team: {NHL ids out tonight}} (adjustments()' 'ids'); team_gp:
     team_gp(). A team without club stats or a roster is skipped (no guess). Returns {team: {"off": mult on its goals,
     "def": mult on its opponents' goals, "back": [(name, up_off, up_def, 'back' / 'new')], "traded": [(name, d_off, d_def)]}}."""
     pt = (players.player_table(season) if pt is None else pt).set_index("playerId")
