@@ -102,8 +102,9 @@ def plain_reason(s):
 
 
 def _out(v):
-    """'Tyler Kleven|-0.0158|0.0105; ...' -> ['Tyler Kleven']"""
-    return [x.split("|")[0].strip() for x in str(v or "").split(";") if x.strip() and x.strip() != "nan"]
+    """'Tyler Kleven|-0.0158|0.0105; ...' -> ['Tyler Kleven'] (players traded away are skipped: gone, not missing)"""
+    return [x.split("|")[0].strip() for x in str(v or "").split(";")
+            if x.strip() and x.strip() != "nan" and not x.split("|")[0].strip().endswith("(traded)")]
 
 
 def _goalie_line(n):

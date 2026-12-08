@@ -279,6 +279,29 @@ def _raw(p_):  # the formula before D_OFF, for a player with 10 of his team's 10
 check("injuries: a missing defenseman's offense effect counts at 1/6 (D_OFF), a forward's in full; the defense side is unchanged",
       abs(_ed[0] - _raw(_d) * injuries.D_OFF) < 1e-12 and abs(_ef[0] - _raw(_fw)) < 1e-12 and injuries.D_OFF == 1 / 6,
       f"D {_d['name']} {_ed[0]:+.5f}, F {_fw['name']} {_ef[0]:+.5f}")
+_good = pt[(pt.position != "D") & (pt.toi_pg > 900) & (pt.f > players.REPLACEMENT[0] + 0.2) & pt.team_cur.notna()]
+_b = _good[_good.team_cur == _good.team_last].iloc[0]  # same team last season and this: never a trade arrival
+_t = _b.team_cur
+_x = _good[_good.team_cur != _t].iloc[0]  # dressed 10 games for _t this season, now on another team
+_val = lambda p_, w: injuries.SCALE * p_.toi_pg / injuries.SKATER_SECONDS * (p_.f - players.REPLACEMENT[0]) * w
+_ros = {_t: {_b.playerId: "Back Guy"}}
+_ar = injuries.arrivals(2026, {_t: 20}, {(_t, _b.playerId): 0, (_t, _x.playerId): 10}, _ros, pt=pt).get(_t, {})
+_all = injuries.arrivals(2026, {_t: 20}, {(_t, _b.playerId): 20}, _ros, pt=pt).get(_t, {})
+_out = injuries.arrivals(2026, {_t: 20}, {(_t, _b.playerId): 0}, _ros, {_t: {_b.playerId}}, pt=pt).get(_t, {})
+_w_x = (injuries.K * (min(_x.gp_last / 82, 1.0) if _x.team_last == _t else 0.0) + 10) / (injuries.K + 20)
+check("returning players (injuries.arrivals): back after missing all 20 games = +20/35 of him, played all 20 = nothing, out tonight = "
+      "nothing, no club stats = skipped; a player now on another team comes off his old team by his in_rating (+ shown as traded)",
+      len(_ar.get("back", [])) == 1 and _ar["back"][0][3] == "back" and abs(_ar["back"][0][1] - _val(_b, 20 / 35)) < 1e-9
+      and abs(_ar["off"] - (1 + _ar["back"][0][1]) * (1 - _ar["traded"][0][1])) < 1e-12
+      and not _all.get("back") and not _out.get("back") and _t not in injuries.arrivals(2026, {_t: 20}, {}, _ros, pt=pt)
+      and len(_ar.get("traded", [])) == 1 and abs(_ar["traded"][0][1] - _val(_x, _w_x)) < 1e-9,
+      f"{_b['name']} ({_t}) {_ar.get('back')}, {_x['name']} traded {_ar.get('traded')}")
+from types import SimpleNamespace
+_bline = dashboard.back_in(SimpleNamespace(away="CAR", home="FLA", proj_away=3.2, proj_home=3.0, home_back=None,
+                                        away_back="Mikko Rantanen (new)|0.0700|0.0040; Depth Guy (back)|0.0020|0.0000"))
+check("dashboard 'Back / new' line: big arrivals listed with kind and size, tiny ones left out",
+      "Rantanen" in _bline and "(new)" in _bline and "+7.0% attack" in _bline and "-0.4% defense" in _bline and "Depth Guy" not in _bline,
+      _bline[:200])
 import lineups
 _lu = (lineups.team_slugs, lineups.projected_lineup, lineups.nhl_roster)
 lineups.team_slugs = lambda day: {"EDM": "x"}

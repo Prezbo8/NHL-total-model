@@ -30,6 +30,8 @@ COLS = ["date", "away", "home", "proj", "proj_away", "proj_home", "cutoff", "fla
         # context for the dashboard: back-to-backs, latest starters, projection breakdown
         "away_b2b", "home_b2b", "away_goalie_now", "home_goalie_now", "updated_at",
         "away_out", "home_out", "away_dtd", "home_dtd", "away_lineup", "home_lineup",
+        # players back from missing games or new in a trade (injuries.arrivals, Dec 2026): 'name (back|new)|+off|+def; ...'
+        "away_back", "home_back",
         # recent form + head-to-head context (not used in the projection)
         "away_l10_n", "away_l10_avg", "away_l10_7", "home_l10_n", "home_l10_avg", "home_l10_7",
         "h2h_n", "h2h_avg", "h2h_7", "h2h_last", "trend_lean",
@@ -63,8 +65,8 @@ def read_log():
     for c in ("flag", "away_b2b", "home_b2b"):
         d[c] = d[c].map(was_flagged_now).astype(bool)
     for c in ("result", "result_best", "best_book", "away_goalie_now", "home_goalie_now", "updated_at", "flagged_at",
-              "away_goalie", "home_goalie", "away_out", "home_out", "away_dtd", "home_dtd", "away_lineup", "home_lineup",
-              "h2h_last", "trend_lean", "start_utc", "away_goalie_src", "home_goalie_src", "away_goalie_actual", "home_goalie_actual",
+              "away_goalie", "home_goalie", "away_out", "home_out", "away_back", "home_back", "away_dtd", "home_dtd",
+              "away_lineup", "home_lineup", "h2h_last", "trend_lean", "start_utc", "away_goalie_src", "home_goalie_src", "away_goalie_actual", "home_goalie_actual",
               "call", "call_now", "close_src", "line_src", "line_src_now"):
         d[c] = d[c].astype(object)
     return d
@@ -96,7 +98,7 @@ def log_games(rows):
             i = old.index[old_keys == key(pd.DataFrame([r])).iloc[0]][0]
             # always refresh: latest starters, back-to-backs (the bet itself never changes)
             for c in ("away_goalie_now", "home_goalie_now", "away_b2b", "home_b2b", "updated_at",
-                      "away_out", "home_out", "away_dtd", "home_dtd", "away_lineup", "home_lineup",
+                      "away_out", "home_out", "away_back", "home_back", "away_dtd", "home_dtd", "away_lineup", "home_lineup",
                       "away_l10_n", "away_l10_avg", "away_l10_7", "home_l10_n", "home_l10_avg", "home_l10_7",
                       "h2h_n", "h2h_avg", "h2h_7", "h2h_last", "trend_lean", "game_id", "start_utc",
                       "away_goalie_src", "home_goalie_src") + tuple(NOW):
