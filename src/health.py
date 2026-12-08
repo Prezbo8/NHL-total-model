@@ -134,10 +134,25 @@ def alert():
             note(f"✓ Alert closed: {name} works again")
 
 
+def last_finished():
+    """When the latest run whose results reached main finished: data/last_run_status.json as committed on main. This
+    run's own copy can't be used: a run that fails after projecting (dashboard build, push) has already written a fresh
+    one, which would hide the failure (Dec 8 2026 audit). Falls back to the local copy if git can't reach main; None =
+    no record."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        subprocess.run(["git", "fetch", "-q", "--depth=1", "origin", "main"], cwd=root, check=True, capture_output=True, timeout=60)
+        r = subprocess.run(["git", "show", "FETCH_HEAD:data/" + os.path.basename(LAST_STATUS)], cwd=root, check=True,
+                           capture_output=True, text=True)
+        return json.loads(r.stdout)["at"]
+    except Exception:
+        return json.load(open(LAST_STATUS))["at"] if os.path.exists(LAST_STATUS) else None
+
+
 def stale(job_status, now=None):
     """Open a GitHub issue when this run failed and the model hasn't finished a run in STALE_AFTER; close it once a
     run succeeds. Catches what alert() can't: a run that times out never saves its status (Nov 3 2026: 4+ hours
-    of timed-out runs, every source 'healthy', no alert)."""
+    of timed-out runs, every source 'healthy', no alert). 'Finished' = its results reached main (last_finished)."""
     r = _gh("issue", "list", "--label", "run-alert", "--state", "open", "--json", "number,title")
     open_issues = [i["number"] for i in json.loads(r.stdout or "[]") if i["title"] == RUN_ALERT] if r.returncode == 0 else []
     if job_status == "success":
@@ -146,10 +161,10 @@ def stale(job_status, now=None):
             print("(run alert closed)")
             note("✓ Run alert closed: the model is finishing its runs again")
         return
-    if open_issues or not os.path.exists(LAST_STATUS):
+    if open_issues:
         return
-    last = json.load(open(LAST_STATUS))["at"]  # "2026-11-03 15:58 EST": written when a run finishes
-    if ((now or datetime.now(ET)) - datetime.strptime(last[:16], "%Y-%m-%d %H:%M").replace(tzinfo=ET)).total_seconds() < STALE_AFTER:
+    last = last_finished()  # "2026-11-03 15:58 EST"
+    if last is None or ((now or datetime.now(ET)) - datetime.strptime(last[:16], "%Y-%m-%d %H:%M").replace(tzinfo=ET)).total_seconds() < STALE_AFTER:
         return
     _gh("label", "create", "run-alert", "--color", "b60205", "--description", "The model's runs keep failing")
     run = f"{os.environ.get('GITHUB_SERVER_URL')}/{os.environ.get('GITHUB_REPOSITORY')}/actions/runs/{os.environ.get('GITHUB_RUN_ID')}"
