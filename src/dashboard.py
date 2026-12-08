@@ -71,7 +71,7 @@ TIPS = {
     "Rank adj": "Total rank after correcting every stat for the schedule behind it (last season's opponents count as ~10 games, this season's games 1 each). ↑/↓ = places gained/lost vs the raw rank. Display only: projections use the raw ratings.",
     "Rank DEF PK": "Power-play goals it allows: penalty-kill quality × how many penalties it takes. Rank 1 = fewest.",
     "Proj": "Projected goals = (5v5 + PP + Oth) × goalie × back-to-back × team speed × injury adjustments.",
-    "HIGH": "Projected 3.09+ goals (top 40% of last season's team projections). An OVER FLAG needs both teams HIGH.",
+    "HIGH": "Projected {cutoff:.3f}+ goals (the high-scoring cutoff: top 40% of last season's team projections). An OVER FLAG needs both teams HIGH.",
     "Confirmed": "Starter confirmed (DailyFaceoff). Refreshed every run.",
     "Likely": "Starter expected but not confirmed yet (DailyFaceoff).",
     "Projected": "Starter not announced yet: DailyFaceoff's guess, or this team's usual recent starter.",
@@ -127,7 +127,7 @@ def call(r, flagged):
     """'SLAM' / '1U' / 'PASS' / 'AVOID' for a game. Over % at 6/6.5 lines, 2021-26, tier cutoffs from the two seasons before
     each one (walk_forward_tiers.py, Nov 10 2026), open / close: SLAM (flagged + both teams good/great at 5v5) 56% / 58%;
     1U (flagged + one team great at 5v5) 63% / 61%; PASS (other flagged) 47.5% / 49%; AVOID (not flagged, or both teams
-    facing strong goalies) 47% / 49%."""
+    facing a Strong or Good goalie) 47% / 49%."""
     if not flagged:
         return "AVOID"
     saved = getattr(r, "call", None)  # paper-log rows: the call as made at the time (paper.py "call" / "call_now")
@@ -648,7 +648,7 @@ def team_row(abbr, proj, cutoff, goalie, goalie_now=None, b2b=False, score=None,
     right = (f"<div class='score'>{tip(str(score), f'{tname} scored {score}. The model projected {proj:.2f} before the game.', 'tr')}"
              f"<small>proj {proj:.2f}{' · HIGH' if hot else ''}</small></div>" if score is not None else
              f"<div class='pg'><b>{tip(f'{proj:.2f}', f'{tname} projected goals tonight (high-scoring cutoff: {cutoff:.2f}).', 'tr')}</b>"
-             f"{'<span class=hot-tag>' + tip('HIGH', cls='tr') + '</span>' if hot else ''}</div>")
+             f"{'<span class=hot-tag>' + tip('HIGH', TIPS['HIGH'].format(cutoff=cutoff), 'tr') + '</span>' if hot else ''}</div>")
     on_b2b = str(b2b).strip().lower() in ("true", "1", "1.0")  # CSV may hold bools, strings or floats
     tag = f"<span class='b2b'>{tip('B2B', TIPS['B2B tag'])}</span>" if on_b2b else ""
     return f"""<div class='team'>
@@ -1691,10 +1691,11 @@ def calibration_bins(p7, hit):
 
 CAL_MIN_GAMES = 10
 CALIBRATION_BACKTEST = [  # (bin label, games, mean predicted P(7+), share that went 7+): research/studies/p7_calibration.py
-    ("under 40%", 617, 0.3830, 0.3938),
-    ("40%–45%", 1757, 0.4258, 0.4405),
-    ("45%–50%", 1276, 0.4706, 0.4647),
-    ("50%+", 286, 0.5179, 0.5559),
+    # (tests.yml checks these against the current model every push and prints new numbers when they drift)
+    ("under 40%", 632, 0.3830, 0.3877),
+    ("40%–45%", 1732, 0.4260, 0.4457),
+    ("45%–50%", 1275, 0.4709, 0.4675),
+    ("50%+", 297, 0.5180, 0.5253),
 ]
 
 
@@ -1729,6 +1730,7 @@ def calibration(s):
           f"<text class='cal-ax' x='{X(d1) - 4:.1f}' y='{Y(d1) - 6:.1f}' text-anchor='end'>perfect</text>"
           f"<text class='cal-ax' x='{(L + W - R) / 2:.0f}' y='{H - 6}' text-anchor='middle'>Model P(7+)</text>"
           f"<text class='cal-ax' transform='rotate(-90)' x='{-(T + H - B) / 2:.0f}' y='12' text-anchor='middle'>Went 7+</text>")
+    ends = []  # each line's end label: [name, x, y]
     for name, cls, shape, pts in series:
         if not pts:
             continue
@@ -1740,8 +1742,11 @@ def calibration(s):
             mark = (f"<circle class='{cls}' cx='{x:.1f}' cy='{y:.1f}' r='5'/>" if shape == "circle" else
                     f"<rect class='{cls}' x='{x - 4.5:.1f}' y='{y - 4.5:.1f}' width='9' height='9' rx='1.5'/>")
             g += f"<g class='tip cal-pt' tabindex='0' data-tip='{e(t)}'><circle class='cal-hit' cx='{x:.1f}' cy='{y:.1f}' r='12'/>{mark}</g>"
-        lx, ly = xy[-1]
-        g += f"<text class='cal-lbl' x='{lx + 10:.1f}' y='{ly + 4:.1f}'>{e(name)}</text>"
+        ends.append([name, xy[-1][0] + 10, xy[-1][1] + 4])
+    if len(ends) == 2 and abs(ends[0][2] - ends[1][2]) < 14:  # the two end labels would overlap: 14 px apart
+        mid, (up, down) = (ends[0][2] + ends[1][2]) / 2, sorted(ends, key=lambda x: x[2])
+        up[2], down[2] = mid - 7, mid + 7
+    g += "".join(f"<text class='cal-lbl' x='{x:.1f}' y='{y:.1f}'>{e(n)}</text>" for n, x, y in ends)
     legend = "".join(f"<span class='cal-key'><svg width='12' height='12'>{'<circle cx=6 cy=6 r=5' if sh == 'circle' else '<rect x=1.5 y=1.5 width=9 height=9 rx=1.5'} class='{c}'/></svg>{e(n)}"
                      f"{'' if pts else f' <span class=muted>(no group with {CAL_MIN_GAMES}+ games yet)</span>'}</span>" for n, c, sh, pts in series)
     lv = {b[0]: b for b in live}

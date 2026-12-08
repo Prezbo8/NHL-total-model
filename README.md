@@ -10,7 +10,7 @@ A game is **flagged** when:
 
 1. the consensus line is **6 or 6.5** (never 5.5), and
 2. **both teams** are projected at or above the **high-scoring cutoff** (top 40% of last season's team
-   projections; about 3.09 goals in 2026-27).
+   projections, re-fit every run; 3.096 goals on Dec 8 2026).
 
 Every game gets a call:
 
@@ -19,7 +19,7 @@ Every game gets a call:
 | **SLAM** | flagged + both teams good or great at 5-on-5 | OVER, 1 unit |
 | **1U** | flagged + one team great at 5-on-5 | OVER, 1 unit |
 | **PASS** | other flagged games | no bet |
-| **AVOID** | not flagged, or both teams face strong goalies | no bet |
+| **AVOID** | not flagged, or both teams face a Strong or Good goalie | no bet |
 
 Take it at the **best over** book shown on the dashboard. The paper-trading record uses closing
 information only: the call at the last run before puck drop, graded at the closing consensus line (if the consensus
@@ -120,7 +120,7 @@ data/                         CSV data
   key_players/  moves/          per-day key players and projection-move snapshots (dashboard)
 docs/                         the website (GitHub Pages)
 supabase/schema.sql           Supabase tables (nhl_*): run history + once-a-day results; paste once into the SQL Editor
-tests/check_model.py          94 component checks (paper log, settling, goalies, model, injuries, odds, dashboard, projection moves, daily stats, run summaries, game notes)
+tests/check_model.py          component checks (paper log, settling, goalies, model, injuries, odds, dashboard, projection moves, daily stats, run summaries, game notes)
 ```
 
 ## Schedule: two kinds of runs
@@ -172,7 +172,7 @@ run in progress on the Actions tab), restart it with **Keeper** → **Run workfl
 ## Checks and commands
 
 Checks run on GitHub, not on a local machine: every push runs the **Tests** workflow (pyflakes, a syntax
-check of every workflow's shell scripts, the 94 component checks, a projection run for tomorrow, a dashboard
+check of every workflow's shell scripts, the component checks, a projection run for tomorrow, a dashboard
 build, and a check that the backtest is unchanged). Change code on a branch, open a pull request, and merge once Tests pass.
 
 What the workflows run:
@@ -183,7 +183,7 @@ python3 src/model.py stats                # once a day: MoneyPuck, goalie histor
 python3 src/model.py today [YYYY-MM-DD]   # hourly: projections + flags (only today's date is logged)
 python3 src/paper.py report               # paper-trading record
 python3 src/dashboard.py                  # rebuild the website
-python3 tests/check_model.py              # 94 component checks (Tests workflow)
+python3 tests/check_model.py              # component checks (Tests workflow)
 python3 research/lib/history.py           # backtest the overs rule
 python3 research/studies/<name>.py        # any study (see research/README.md)
 ```

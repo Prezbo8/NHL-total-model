@@ -74,15 +74,15 @@ jobs:
         run: |
           set -o pipefail   # without it a crash here would still pass (tail succeeds)
           python src/model.py today "$(date -d tomorrow +%F)" | tail -8
-      - name: Dashboard build + settle on a copy
+      - name: Dashboard build + paper record
         id: dashboard-build
         run: python src/dashboard.py && python src/paper.py report && echo "✓ Dashboard builds" >> "$RUN_SUMMARY"
-      - name: Backtest unchanged (and the dashboard's Backtest tab shows these numbers)
+      - name: Backtest unchanged (and the dashboard's Backtest tab and calibration chart show these numbers)
         id: backtest
         run: |
           python - <<'PY'
-          import os, sys; sys.path[:0] = ["src", "research/lib"]
-          import split_model as sm, history, dashboard
+          import os, sys; sys.path[:0] = ["src", "research/lib", "research/studies"]
+          import split_model as sm, history, dashboard, p7_calibration
           p = sm.walk_split(sm.load_split(), known_starters=False)
           d = history.flagged(p).merge(history.lines()[lambda x: x.gameDate >= 20200801], on=["gameDate", "home", "away"])
           roi = lambda b: round(b.prof.mean() * 100, 1) if len(b) else None
@@ -104,9 +104,15 @@ jobs:
           assert len(rows) == len(dashboard.BACKTEST) and all(same(r, b) for r, b in zip(rows, dashboard.BACKTEST)) \
               and same(total, dashboard.BACKTEST_TOTAL) and same(head, dashboard.BACKTEST_HEADLINE), \
               f"the dashboard's Backtest tab no longer matches the model: set dashboard.BACKTEST = {rows}, BACKTEST_TOTAL = {total} and BACKTEST_HEADLINE = {head}"
+          cb = p7_calibration.bins(p)  # the calibration chart's backtest circles: games within 3, rates within 0.2 pts
+          print("calibration bins 2023-26:", cb)
+          assert [b[0] for b in cb] == [b[0] for b in dashboard.CALIBRATION_BACKTEST] and all(
+              abs(a[1] - b[1]) <= 3 and abs(a[2] - b[2]) <= 0.002 and abs(a[3] - b[3]) <= 0.002 for a, b in zip(cb, dashboard.CALIBRATION_BACKTEST)), \
+              "the dashboard's calibration chart no longer matches the model: set dashboard.CALIBRATION_BACKTEST = [" + \
+              ", ".join(f"({l!r}, {n}, {a:.4f}, {h:.4f})" for l, n, a, h in cb) + "]"
           open(os.environ["RUN_SUMMARY"], "a", encoding="utf-8").write(
               f"✓ Backtest unchanged: {total[0]} bets at the opening line ROI {total[1]:+.1f}%, {total[2]} at the close {total[3]:+.1f}% "
-              f"(2022-26: {head[0]} / {head[1]:+.1f}%, {head[2]} / {head[3]:+.1f}%; = the dashboard's Backtest tab, every season)\n")
+              f"(2022-26: {head[0]} / {head[1]:+.1f}%, {head[2]} / {head[3]:+.1f}%; = the dashboard's Backtest tab, every season, and its calibration chart)\n")
           PY
       - name: Summary (what passed and how the run ended; also on the run's page)
         if: ${{ always() }}

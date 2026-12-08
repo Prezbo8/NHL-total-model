@@ -15,8 +15,8 @@ import model as m
 import split_model as sm
 
 
-def main():
-    p = sm.walk_split(sm.load_split(), known_starters=False)
+def bins(p):
+    """The 2023-26 bins from a walk_split() frame (tests.yml checks dashboard.CALIBRATION_BACKTEST against them)."""
     rows = []
     for s in range(2023, 2026):
         cal = m.fit_calibration(p[p.season.between(2022, s - 1)])
@@ -24,8 +24,12 @@ def main():
         x["p7"] = m.p_from(cal, 7, x.proj.values, (x.lam_h - x.lam_a).abs().values)
         rows.append(x)
     d = pd.concat(rows)
-    out = dashboard.calibration_bins(d.p7, d.total >= 7)
-    print(f"{len(d)} games")
+    return dashboard.calibration_bins(d.p7, d.total >= 7)
+
+
+def main():
+    out = bins(sm.walk_split(sm.load_split(), known_starters=False))
+    print(f"{sum(b[1] for b in out)} games")
     print("CALIBRATION_BACKTEST = [  # (bin label, games, mean predicted P(7+), share that went 7+): research/studies/p7_calibration.py")
     for b in out:
         print(f"    ({b[0]!r}, {b[1]}, {b[2]:.4f}, {b[3]:.4f}),")

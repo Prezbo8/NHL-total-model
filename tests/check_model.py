@@ -398,6 +398,12 @@ health._gh = lambda *a: (made.append(a[a.index("--title") + 1]) if a[:2] == ("is
 health.alert()
 check("alert after 2 failed runs in a row; closes when the source recovers",
       made == ["Data source failing: Dead"] and closed == ["7"])
+_state, made[:] = open(health.STATE).read(), []
+json.dump({"DailyFaceoff goalies": {"consecutive_failures": 5}, "DailyFaceoff lineups": {"consecutive_failures": 6}}, open(health.STATE, "w"))
+health.alert()
+open(health.STATE, "w").write(_state)
+check("DailyFaceoff (refuses GitHub for 5-20 minutes a few times a week) alerts only after 6 failed runs in a row",
+      made == ["Data source failing: DailyFaceoff lineups"], str(made))
 health._results.clear()
 import urllib.error
 n403 = {"n": 0}
