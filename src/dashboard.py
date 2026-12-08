@@ -1692,10 +1692,10 @@ def calibration_bins(p7, hit):
 CAL_MIN_GAMES = 10
 CALIBRATION_BACKTEST = [  # (bin label, games, mean predicted P(7+), share that went 7+): research/studies/p7_calibration.py
     # (tests.yml checks these against the current model every push and prints new numbers when they drift)
-    ("under 40%", 617, 0.3830, 0.3938),
-    ("40%–45%", 1757, 0.4258, 0.4405),
-    ("45%–50%", 1276, 0.4706, 0.4647),
-    ("50%+", 286, 0.5179, 0.5559),
+    ("under 40%", 632, 0.3830, 0.3877),
+    ("40%–45%", 1732, 0.4260, 0.4457),
+    ("45%–50%", 1275, 0.4709, 0.4675),
+    ("50%+", 297, 0.5180, 0.5253),
 ]
 
 
