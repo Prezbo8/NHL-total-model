@@ -13,6 +13,10 @@ conditions), middle 90%.
   4. Skill: log loss of P(7+) vs a flat guess (the 7+ rate of the seasons P(7+) was fit on, known beforehand), per game;
      positive = P(7+) beats the flat guess. Live vs the backtest (each backtest season walk-forward, like the live fit).
 
+Verdict (Dec 8 2026, 477 games, GitHub Tests run 48116662654): no change. Overall +1.2% (90% -2.5..+4.9), the three big bins
+inside their ranges, beats the flat guess by more than the backtest did. Watch: slope 2.00 (1.03..2.88; backtest 0.85) and
+0 of 12 games under 40% went 7+: recheck at ~1,000 games.
+
   python3 research/studies/p7_live.py
 """
 import os as _os

@@ -15,6 +15,12 @@ Backtested Oct 2026 (research/studies/injury_backtest.py) on who actually dresse
 the model track the adjustment with a slope of ~1.3 in both 2021-24 and 2024-26 (1.0 = exactly right size),
 and it improves accuracy vs closing and opening lines. Was 1.0x until Oct 10 2026, now 1.15x (SCALE): a step toward
 the measured size, kept below it because live the lineup is only projected.
+
+The other half (arrivals(), Dec 2026): a player who DOES dress after missing games is only partly in the rating, so the
+part it's missing is added back; a player new in an in-season trade also gets the part his new team's starting rating
+lacks, and one traded away is taken out of his old team. Better players than a replacement only. Backtested on who
+dressed 2021-26 (research/studies/returning_players.py): team-goal accuracy better in both halves (2021-23 beyond
+noise), slope ~1.2, bets within noise.
 """
 import json
 import urllib.request
@@ -105,7 +111,7 @@ def adjustments(injured, season, team_games, team_gp=None):
     pt["key"], pt["key2"] = pt.name.map(m.norm_name), pt.name.map(m.squash_name)
     out, counted = {}, set()
     for r in injured:
-        o = out.setdefault(r["team"], {"off": 1.0, "def": 1.0, "out": [], "dtd": []})
+        o = out.setdefault(r["team"], {"off": 1.0, "def": 1.0, "out": [], "dtd": [], "ids": set()})
         if r["status"] not in OUT_STATUSES:
             if r["status"] == "Day-To-Day":
                 o["dtd"].append(r["name"])
@@ -116,6 +122,7 @@ def adjustments(injured, season, team_games, team_gp=None):
         if p.playerId in counted:  # same player listed twice under different spellings (ESPN / Rotowire / lineup)
             continue
         counted.add(p.playerId)
+        o["ids"].add(p.playerId)  # out tonight, whatever the size: arrivals() never counts him as playing
         d_off, d_def = _effect(p, r["team"], team_games.get(r["team"], 0), team_gp.get((r["team"], p.playerId)))
         if r.get("tag") == "scratch":
             # a healthy scratch is replaced by a normal roster player, not a better one: only count
@@ -139,10 +146,78 @@ def _effect(p, team, n, gp=None):
     else:
         w_cur = p.gp_cur / n if n and p.team_cur == team else 0.0
     w_last = min(p.gp_last / 82, 1.0) if p.team_last == team else 0.0
-    in_rating = (K * w_last + n * w_cur) / (K + n)
+    return _value(p, (K * w_last + n * w_cur) / (K + n))
+
+
+def _value(p, w):
+    """(offense, defense) effect of `w` of one player (w = in_rating for a missing player, the missing part for a returning
+    one), before SCALE: ice-time share x distance from a replacement player x w; a defenseman's offense effect x D_OFF."""
     share = p.toi_pg / SKATER_SECONDS
-    off = share * (p.f - players.REPLACEMENT[0]) * in_rating * (D_OFF if getattr(p, "position", "") == "D" else 1.0)
-    return off, share * (players.REPLACEMENT[1] - p.a) * in_rating
+    off = share * (p.f - players.REPLACEMENT[0]) * w * (D_OFF if getattr(p, "position", "") == "D" else 1.0)
+    return off, share * (players.REPLACEMENT[1] - p.a) * w
+
+
+GOOD_ONLY = True  # returning / traded players count only when better than a replacement player (like healthy scratches)
+TRADE_GP = 2      # games for other teams this season (MoneyPuck's total minus his NHL games for this team) = an in-season arrival
+
+
+def arrivals(season, team_games, team_gp, rosters, out_ids=None, pt=None):
+    """The other half of the injury adjustment (Dec 2026, research/studies/returning_players.py). Team ratings add up the
+    whole season, so a player who dresses tonight after missing games is only partly in his team's rating, and nothing put
+    the rest of him back; a player traded away was still in his old team's rating.
+
+      back    each skater on tonight's roster who isn't out gets back the part the rating is missing:
+              (n - his games for the team) / (K + n), n = the team's games so far
+      new     arrived in an in-season trade: also the part the starting (last-season) rating lacks, K / (K + n)
+      traded  played for this team this season and now plays for another (MoneyPuck's current team): taken out by his
+              in_rating, like a missing player
+
+    Only players better than a replacement player count (GOOD_ONLY), at the injury adjustment's size (SCALE).
+    rosters: {team: {NHL id: name}} tonight; out_ids: {team: {NHL ids out tonight}} (adjustments()' 'ids'); team_gp:
+    team_gp(). A team without club stats or a roster is skipped (no guess). Returns {team: {"off": mult on its goals,
+    "def": mult on its opponents' goals, "back": [(name, up_off, up_def, 'back' / 'new')], "traded": [(name, d_off, d_def)]}}."""
+    pt = (players.player_table(season) if pt is None else pt).set_index("playerId")
+    out_ids, out = out_ids or {}, {}
+    have_gp = {t for t, _ in team_gp}
+
+    def value(p, w):
+        o, d = _value(p, w)
+        return (max(o, 0.0), max(d, 0.0)) if GOOD_ONLY else (o, d)
+
+    for team, roster in rosters.items():
+        n = team_games.get(team, 0)
+        if not n or team not in have_gp:
+            continue
+        o = out.setdefault(team, {"off": 1.0, "def": 1.0, "back": [], "traded": []})
+        gone = out_ids.get(team, set())
+        for pid, name in roster.items():
+            if pid in gone or pid not in pt.index:
+                continue  # out tonight, or no NHL history since 2020 (rated at replacement: nothing to add)
+            p = pt.loc[pid]
+            gp = team_gp.get((team, pid), 0)
+            new = p.team_last != team and p.gp_cur - gp >= TRADE_GP
+            d_off, d_def = value(p, (n - min(gp, n)) / (K + n) + (K / (K + n) if new else 0.0))
+            if abs(d_off) + abs(d_def) < 0.002:
+                continue  # in the rating already, or not worth listing (same cutoff as a missing player)
+            d_off, d_def = SCALE * d_off, SCALE * d_def
+            o["off"] *= 1 + d_off
+            o["def"] *= 1 - d_def
+            o["back"].append((name, d_off, d_def, "new" if new else "back"))
+        for (t, pid), gp in team_gp.items():
+            if t != team or gp <= 0 or pid in roster or pid in gone or pid not in pt.index:
+                continue
+            p = pt.loc[pid]
+            if pd.isna(p.team_cur) or p.team_cur == team:
+                continue  # still his team (injured, scratched, in the minors): the missing side's job
+            w_last = min(p.gp_last / 82, 1.0) if p.team_last == team else 0.0
+            d_off, d_def = value(p, (K * w_last + min(gp, n)) / (K + n))
+            if abs(d_off) + abs(d_def) < 0.002:
+                continue
+            d_off, d_def = SCALE * d_off, SCALE * d_def
+            o["off"] *= 1 - d_off
+            o["def"] *= 1 + d_def
+            o["traded"].append((p["name"], d_off, d_def))
+    return out
 
 
 def key_players(rosters, injured, lineup_info, season, team_games, top=5, team_gp=None, names=None):

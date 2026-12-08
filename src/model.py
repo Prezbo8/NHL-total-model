@@ -761,6 +761,7 @@ def today(day=None, preview=False):
             espn_note.append(note)
         return rows
     injured = health.attempt("ESPN injuries", espn, [], must=True)
+    have_injuries = bool(injured)  # without the injury list, an injured player would look like one coming back
     if espn_note:
         print(f"({espn_note[-1]})")
         health.note(f"⚠ {espn_note[-1]}")
@@ -770,11 +771,31 @@ def today(day=None, preview=False):
     lineup_info = health.attempt("DailyFaceoff lineups", lambda: lineups.outs(day, playing), {}, must=True)
     injured = injuries.merge_lineups(injured, lineup_info)
     team_gp = health.attempt("NHL team skater games", lambda: injuries.team_gp(playing, season), {}, must=True)
+    tg = injuries.team_games_this_season(games, season)
     try:  # remove missing regulars, replace with replacement-level players
-        inj = injuries.adjustments(injured, season, injuries.team_games_this_season(games, season), team_gp)
+        inj = injuries.adjustments(injured, season, tg, team_gp)
     except Exception as e:
         print(f"(couldn't compute injury adjustments: {e}; projecting without them)")
-        inj = {}
+        inj, have_injuries = {}, False
+    # the other half: players back from missing games or new in a trade, players traded away (injuries.arrivals)
+    rosters = {t: lu["names"] for t, lu in lineup_info.items() if lu.get("names")}
+    back = {}
+    if have_injuries:
+        for t in playing:
+            if t not in rosters:  # no usable DailyFaceoff lineup: the official NHL roster (minus who's out) stands in
+                try:
+                    rosters[t] = {pid: nm for pid, nm, _ in lineups.nhl_roster(t)}
+                except Exception as e:
+                    print(f"(no NHL roster for {t}: {e}; no returning-player adjustment for it)")
+        try:
+            back = injuries.arrivals(season, tg, team_gp, rosters, {t: v.get("ids", set()) for t, v in inj.items()})
+        except Exception as e:
+            print(f"(couldn't compute returning players: {e}; projecting without them)")
+    for t, b in back.items():
+        ij = inj.setdefault(t, {"off": 1.0, "def": 1.0, "out": [], "dtd": []})
+        ij["off"], ij["def"] = ij["off"] * b["off"], ij["def"] * b["def"]
+        ij["out"] = ij["out"] + [(f"{nm} (traded)", d_off, d_def) for nm, d_off, d_def in b["traded"]]
+        ij["back"] = b["back"]
     no_inj = {"off": 1.0, "def": 1.0, "out": [], "dtd": []}
     st = pd.read_csv(goalies.STARTS)
     recent = st[(st.started == 1) & (st.season >= st.season.max() - 1)].sort_values("gameId")
@@ -853,6 +874,9 @@ def today(day=None, preview=False):
                 print(f"     injuries {t}: " + ", ".join(
                     f"{n} out ({-o * 100:+.1f}% GF)" if abs(o) >= abs(d) else f"{n} out ({d * 100:+.1f}% GA)" for n, o, d in ii["out"])
                       + (" | day-to-day: " + ", ".join(ii["dtd"]) if ii["dtd"] else ""))
+            if ii.get("back"):
+                print(f"     back / new {t}: " + ", ".join(
+                    f"{n} ({k}, {o * 100:+.1f}% GF)" if o >= d else f"{n} ({k}, {-d * 100:+.1f}% GA)" for n, o, d, k in ii["back"]))
         if flag:
             flagged.append(f"{a} @ {h} OVER {cur['total']:g} ({cur['over']:+d})"
                            + (f" -> best: {best[1]} o{best[2]:g} {best[3]:+d}" if best else ""))
@@ -875,6 +899,8 @@ def today(day=None, preview=False):
                          "updated_at": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M"),
                          "away_out": "; ".join(f"{n}|{o:.4f}|{d:.4f}" for n, o, d in ia["out"]) or None,
                          "home_out": "; ".join(f"{n}|{o:.4f}|{d:.4f}" for n, o, d in ih["out"]) or None,
+                         "away_back": "; ".join(f"{n} ({k})|{o:.4f}|{d:.4f}" for n, o, d, k in ia.get("back", [])) or None,
+                         "home_back": "; ".join(f"{n} ({k})|{o:.4f}|{d:.4f}" for n, o, d, k in ih.get("back", [])) or None,
                          "away_dtd": ", ".join(ia["dtd"]) or None, "home_dtd": ", ".join(ih["dtd"]) or None,
                          "away_lineup": lineup_label(lineup_info.get(a)), "home_lineup": lineup_label(lineup_info.get(h)),
                          **tr,

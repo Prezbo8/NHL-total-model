@@ -51,7 +51,7 @@ TIPS = {
     "Gl": "How the other team's goalie changes this team's scoring. + = weak goalie, more goals. − = strong goalie, fewer goals.",
     "B2B": "Tired legs: a team that played yesterday scores 8% less. A team whose opponent played yesterday scores 6.5% more.",
     "Spd": "How fast this team skates compared with the opponent (20+ mph bursts last season). Fast teams score a bit more and allow a bit less.",
-    "Inj": "Injuries and scratches: this team's missing scorers (fewer goals) plus the other team's missing defenders (more goals).",
+    "Inj": "Injuries and lineups: this team's missing scorers (fewer goals) and scorers back from missing games or new in a trade (more goals), plus the same for the other team's defenders.",
     "Elim": "Late-season motivation (about March on): a team already eliminated from the playoffs allows ~4.4% more goals and scores ~1% fewer. Shown only on days with an eliminated team.",
     "Rank tag": "Team rankings as of this game day, against a league-average opponent: OFF = goals scored (1 = most), DEF = goals its skaters allow (1 = fewest). Goalies and back-to-backs not included. Full tables under Team rankings.",
     "Unit ranks": "Team ranks as of this game day, against a league-average opponent. 5v5 OFF = 5-on-5 goals scored, 5v5 DEF = 5-on-5 goals its skaters allow, PP OFF = power-play goals, PP DEF = power-play goals allowed (penalty kill × penalties taken). 1 = best of 32. Goalies and back-to-backs not included.",
@@ -237,7 +237,7 @@ def team_reasons(r, s_, x, o_, opp, rk, v):
         elif k == "spd":
             label, why = "team speed", f"it skates {'faster' if pct > 0 else 'slower'} than {opp}"
         elif k == "inj":
-            label, why = "injuries", "missing players on both teams, net"
+            label, why = "injuries", "missing, returning and traded players on both teams, net"
         else:  # eliminated teams: own goals x0.99, opponent's x1.044 (elimination.py)
             label = "out of the playoffs"
             why = (f"{x} and {opp} are both eliminated" if 0 < pct < 0.04
@@ -361,7 +361,7 @@ def reasoning(r, flagged):
         if not pd.isna(v(s_, "spd")) and abs(v(s_, "spd")) >= 0.02:
             extra.append(f"{x}'s team speed {'adds' if v(s_, 'spd') > 0 else 'costs'} {abs(v(s_, 'spd')) * 100:.1f}%")
         if not pd.isna(v(s_, "inj")) and abs(v(s_, "inj")) >= 0.015:
-            extra.append(f"injuries {'help' if v(s_, 'inj') > 0 else 'cost'} {x} {abs(v(s_, 'inj')) * 100:.1f}%")
+            extra.append(f"injuries and returns {'help' if v(s_, 'inj') > 0 else 'cost'} {x} {abs(v(s_, 'inj')) * 100:.1f}%")
     # eliminated teams: a team's opponent only gets the x1.044 boost when that team is out (elimination.py)
     gone = [x for (s_, x), (o_, _) in ((S[0], S[1]), (S[1], S[0])) if not pd.isna(v(o_, "elim")) and v(o_, "elim") > 0]
     if len(gone) == 2:
@@ -1450,6 +1450,36 @@ def also_out(r, teams):
             f": {' · '.join(parts)}</p>")
 
 
+def back_in(r):
+    """'Back / new' line under Key players: players dressing tonight whom the team's rating has barely seen (back after
+    missing games, or new in an in-season trade; injuries.arrivals) and who move a team's goals by KP_ALSO_MIN+
+    (display only: the projection already counts them). '' when there are none."""
+    parts = []
+    for side, me, own, opp in (("away", r.away, r.proj_away, r.proj_home), ("home", r.home, r.proj_home, r.proj_away)):
+        found = []
+        for item in str(getattr(r, f"{side}_back", "") or "").split(";"):
+            bits = item.strip().split("|")
+            if len(bits) != 3:
+                continue
+            name, up_off, up_def = bits[0].strip(), float(bits[1]), float(bits[2])
+            kind = name[name.rindex("(") + 1:-1] if name.endswith(")") else ""
+            name = name[:name.rindex("(")].strip() if kind else name
+            g = max(up_off * own, up_def * opp)
+            if g < KP_ALSO_MIN:
+                continue
+            eff = ", ".join(x for x in ((f"{up_off * 100:+.1f}% attack" if up_off >= 0.0005 else ""),
+                                        (f"{-up_def * 100:+.1f}% defense" if up_def >= 0.0005 else "")) if x)
+            found.append((g, f"{e(name)}{f' <span class=muted>({e(kind)})</span>' if kind else ''} <span class='muted'>{eff}</span>"))
+        if found:
+            parts.append(f"<b>{e(me)}</b>: " + "; ".join(t for _, t in sorted(found, key=lambda x: -x[0])))
+    if not parts:
+        return ""
+    text = ("Playing tonight, but mostly missing from his team's rating, which adds up the whole season: back after missing games, "
+            "or new in a trade this season. The projection adds back the part of him the rating hasn't seen yet (players better than "
+            f"a replacement only); listed when worth at least {KP_ALSO_MIN:.2f} goals. A player traded away is under Also out as (traded).")
+    return f"<p class='kp-also'>{tip('Back / new', text)}: {' · '.join(parts)}</p>"
+
+
 def moves_html(r):
     """'How the projection moved' box: a log of every run for this game (data/moves/<day>.json, frozen at puck drop):
     the change in the total and its causes, anything else picked up (goalie status, day-to-day, lineup, line), or
@@ -1559,7 +1589,7 @@ def key_players(r, kp, phone=False):
             hd = (f"<tr class='mu-sec'><th colspan='3'>{title}</th></tr><tr><th class='mu-g'>Player</th>"
                   f"<th>{tip('If out', TIPS[key])}</th><th>{when}</th></tr>")
             out.append(f"<div class='mu-box'><table class='mu-t kp-t'><thead>{hd}</thead><tbody>{body}</tbody></table></div>")
-        return f"<div class='mu mu-phone'>{''.join(out)}</div>{also_out(r, teams)}<p class='muted small kp-note'>{note}</p>"
+        return f"<div class='mu mu-phone'>{''.join(out)}</div>{also_out(r, teams)}{back_in(r)}<p class='muted small kp-note'>{note}</p>"
     rows = []
     for me in (r.away, r.home):
         t, fill = teams[me], fills[me]
@@ -1573,7 +1603,7 @@ def key_players(r, kp, phone=False):
             f"<th class='mu-g'>Player</th><th>{tip('If out', TIPS['KP attack'])}</th><th>{when}</th>"
             f"<th class='mu-g'>Player</th><th>{tip('If out', TIPS['KP defense'])}</th><th>{when}</th></tr>")
     return (f"<div class='mu'><div class='mu-box'><table class='mu-t kp-t'><thead>{head}</thead><tbody>{''.join(rows)}</tbody></table></div></div>"
-            f"{also_out(r, teams)}<p class='muted small kp-note'>{note}</p>")
+            f"{also_out(r, teams)}{back_in(r)}<p class='muted small kp-note'>{note}</p>")
 
 
 def unit_ranks(x):
@@ -2681,7 +2711,7 @@ Data from the 2020-21 season onward only (MoneyPuck, NHL API, DailyFaceoff, Acti
 <div><dt>OVER FLAG</dt><dd>Both teams past the cutoff and the line is 6 or 6.5. These are the picks that count in the record.</dd></div>
 <div><dt>Goalie badges</dt><dd>✓ Confirmed / Likely / Projected starter, from DailyFaceoff, Rotowire and GoaliePost combined, refreshed every hourly run. "Changed" = different from the starter the projection used.</dd></div>
 <div><dt>B2B</dt><dd>Team played yesterday: its projected scoring is cut ~8% and its opponent's raised ~6.5%.</dd></div>
-<div><dt>Injuries &amp; lineups</dt><dd>ESPN's injury list plus DailyFaceoff's projected lineups checked against the official NHL roster. Players who are out, on IR, suspended, or missing from tonight's lineup (scratch) are replaced by a replacement-level skater. GF = change to his team's scoring, GA = change to goals against (shown for whichever is bigger; hover for both). Day-to-day players are shown but not adjusted.</dd></div>
+<div><dt>Injuries &amp; lineups</dt><dd>ESPN's injury list plus DailyFaceoff's projected lineups checked against the official NHL roster. Players who are out, on IR, suspended, or missing from tonight's lineup (scratch) are replaced by a replacement-level skater. The other way round, a player back from missing games or new in a trade this season gets back the part of him the team's rating (which adds up the whole season) hasn't seen yet, and one traded away is taken out of his old team (better-than-replacement players only). GF = change to his team's scoring, GA = change to goals against (shown for whichever is bigger; hover for both). Day-to-day players are shown but not adjusted.</dd></div>
 <div><dt>Breakdown</dt><dd>Each team's goals = (5-on-5 + power play + other situations) × opposing-goalie × back-to-back × team speed × injury adjustments (× elimination, March–April). A + goalie number means the opposing goalie has been below average.</dd></div>
 <div><dt>Team speed (Spd)</dt><dd>How often a team's skaters hit 20+ mph (NHL EDGE), last season vs the league. Fast teams score a little more and allow a little less, so it shifts team projections but barely changes totals.</dd></div>
 </dl></div></section>"""

@@ -23,6 +23,10 @@ Prints how many team-games get a boost and how big, the biggest cases (sanity ch
 the live model missed (slope 1.0 = right size), the shared scorecard with error bars (research/lib/judge.py), accuracy
 in the team-games it touches, and how many SLAM / 1U picks at the close change.
 
+Verdict (Dec 8 2026, GitHub Tests run 48116662654): 'returning + trades, good players only' ADOPTED (injuries.arrivals): the
+only variant beyond noise (team-goal deviance 2021-23 -0.00104, 90% -0.00216..-0.00001; 2023-26 -0.00036 within noise),
+slope 1.21, SLAM+1U at the close within noise (41 picks dropped, 23 added of 652). All four variants were better in both halves.
+
   python3 research/studies/returning_players.py      # needs data/dressed.csv (research/lib/lineups_hist.py download)
 """
 import os as _os
