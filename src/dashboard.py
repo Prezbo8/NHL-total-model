@@ -22,11 +22,11 @@ OUT = os.path.join(paths.DOCS_DIR, "index.html")
 # backtest numbers (strict 2020-21+ data, frozen rule, research/lib/history.py): the Tests workflow recomputes them on every
 # push and fails when the model no longer matches (Nov 4 2026: this table still showed Oct 3's numbers)
 BACKTEST = [  # season, open bets, open ROI, close bets, close ROI
-    ("2021-22", 430, -0.5, 434, 0.6), ("2022-23", None, None, 236, 2.8), ("2023-24", 4, -4.2, 9, -25.0),
-    ("2024-25", 45, 17.7, 47, 20.8), ("2025-26", 106, 10.2, 122, 7.3),
+    ("2021-22", 404, 3.1, 406, 4.1), ("2022-23", None, None, 213, 3.0), ("2023-24", 6, 27.8, 9, 16.0),
+    ("2024-25", 42, 16.7, 46, 14.7), ("2025-26", 106, 7.2, 123, 5.3),
 ]
-BACKTEST_TOTAL = (585, 2.8, 848, 3.0)  # 2021-26: open bets, open ROI, close bets, close ROI
-BACKTEST_HEADLINE = (155, 12.0, 414, 5.5)  # 2022-26, the headline: 2021-22's cutoff comes from the cold-start season (no history)
+BACKTEST_TOTAL = (558, 5.2, 797, 4.7)  # 2021-26: open bets, open ROI, close bets, close ROI
+BACKTEST_HEADLINE = (154, 10.6, 391, 5.4)  # 2022-26, the headline: 2021-22's cutoff comes from the cold-start season (no history)
 
 SCALE = 4.5  # projected-goal bars run 0 -> 4.5 goals
 
@@ -77,10 +77,10 @@ TIPS = {
     "Projected": "Starter not announced yet: DailyFaceoff's guess, or this team's usual recent starter.",
     "OVER FLAG": "The model's pick: both teams projected high-scoring and the line is 6 or 6.5. Bet the OVER at the 'Best over' book. These are the picks that count in the record.",
     "Lineups": "Projected lineup source (DailyFaceoff line combinations, checked against the official NHL roster). A reporter name = tonight's lineup; 'last game's lineup' = not updated for tonight yet. Regulars missing from the lineup are treated as out (scratch).",
-    "SLAM": "Flagged over where both teams are good or great at 5-on-5. Went over 56% (opening line) / 58% (closing line) in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
-    "1U": "Flagged over where one team is great at 5-on-5 (above 2.19) but the other isn't good. Went over 63% (opening line) / 61% (closing line) in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
-    "PASS": "Flagged over, but neither team is great at 5-on-5 and they aren't both good. No bet: these went over only 47.5% (opening line) / 49% (closing line) in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
-    "AVOID": "Not flagged, or flagged but both teams face a Strong or Good goalie. These went over only 47% (opening line) / 49% (closing line) in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
+    "SLAM": "Flagged over where both teams are good or great at 5-on-5. Went over 55% (opening line) / 58% (closing line) in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
+    "1U": "Flagged over where one team is great at 5-on-5 (above 2.22) but the other isn't good. Went over 70% (opening line) / 71% (closing line) in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
+    "PASS": "Flagged over, but neither team is great at 5-on-5 and they aren't both good. No bet: these went over 56.5% (opening line, only 62 games) / 50.5% (closing line) in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
+    "AVOID": "Not flagged, or flagged but both teams face a Strong or Good goalie. These went over only 46.5% (opening line) / 49% (closing line) in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
     "Paper bet": "The paper-trading record's pick: flagged at the last model run before puck drop, graded at the closing consensus total and over price (6 or 6.5 closes only; when the consensus feed was down, the last pre-game line, possibly DraftKings' via ESPN).",
     "Near miss": "{team} missed the {cutoff:.2f}-goal high-scoring cutoff by only {gap:.3f}. Not a bet: the over rule needs both teams over the cutoff (and a 6 or 6.5 line). Shown so close calls are easy to spot.",
     "B2B tag": "Played yesterday: the model cuts this team's scoring ~8% and raises its opponent's ~6.5%.",
@@ -91,7 +91,8 @@ TIPS = {
 # 5v5, PP, Gl, Spd = quintiles of 2024-26 team-games; B2B is discrete; Inj is a judgment call (live log only).
 # RULE (Nov 10 2026, research/studies/walk_forward_tiers.py): each season's cutoffs = quintiles of the TWO SEASONS BEFORE it
 # (2026-27: 2024-26). Each October the monthly check (src/retune.py) reports the new ones; apply them then.
-TIERS = {"ev": (1.83, 1.94, 2.05, 2.19), "pp": (0.46, 0.53, 0.59, 0.65), "gadj": (-0.052, -0.030, -0.014, 0.004),
+# 5v5 re-cut Dec 9 2026 (same 2024-26 rule) when the opposing defense started counting 1.3x (model.DEF_EXP, MINUTES).
+TIERS = {"ev": (1.80, 1.93, 2.06, 2.22), "pp": (0.46, 0.53, 0.59, 0.65), "gadj": (-0.052, -0.030, -0.014, 0.004),
          "spd": (-0.019, -0.006, 0.005, 0.018), "inj": (-0.02, -0.005, 0.005, 0.015)}
 TIER_NAMES = ("trash", "bad", "mid", "good", "great")
 CALLS = ("SLAM", "1U", "PASS", "AVOID")
@@ -125,9 +126,9 @@ def tier(stat, v):
 
 def call(r, flagged):
     """'SLAM' / '1U' / 'PASS' / 'AVOID' for a game. Over % at 6/6.5 lines, 2021-26, tier cutoffs from the two seasons before
-    each one (walk_forward_tiers.py, Nov 10 2026), open / close: SLAM (flagged + both teams good/great at 5v5) 56% / 58%;
-    1U (flagged + one team great at 5v5) 63% / 61%; PASS (other flagged) 47.5% / 49%; AVOID (not flagged, or both teams
-    facing a Strong or Good goalie) 47% / 49%."""
+    each one (walk_forward_tiers.py; the 5v5 formula of Dec 9 2026), open / close: SLAM (flagged + both teams good/great at
+    5v5) 55% / 58%; 1U (flagged + one team great at 5v5) 70% / 71%; PASS (other flagged) 56.5% / 50.5%; AVOID (not
+    flagged, or both teams facing a Strong or Good goalie) 46.5% / 49%."""
     if not flagged:
         return "AVOID"
     saved = getattr(r, "call", None)  # paper-log rows: the call as made at the time (paper.py "call" / "call_now")
@@ -190,10 +191,10 @@ def call_result(r, flagged):
 
 GL_WORDS = {"great": "a Trash goalie", "good": "an OK goalie", "mid": "a Mid goalie",  # same names as the goalie tags (GOALIE_TAGS)
             "bad": "a Good goalie", "trash": "a Strong goalie"}
-CALL_HISTORY = {"SLAM": "Games like this went over 56% of the time at the opening line and 58% at the closing line in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
-                "1U": "Games like this went over 63% of the time at the opening line and 61% at the closing line in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
-                "PASS": "Flagged games like this went over only 47.5% of the time at the opening line and 49% at the closing line in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
-                "AVOID": "Games like this went over only 47% of the time at the opening line and 49% at the closing line in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26)."}
+CALL_HISTORY = {"SLAM": "Games like this went over 55% of the time at the opening line and 58% at the closing line in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
+                "1U": "Games like this went over 70% of the time at the opening line and 71% at the closing line in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
+                "PASS": "Flagged games like this went over 56.5% of the time at the opening line (only 62 games) and 50.5% at the closing line in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26).",
+                "AVOID": "Games like this went over only 46.5% of the time at the opening line and 49% at the closing line in 2021-26 (tier cutoffs cut only from the two seasons before each one; the rule itself was chosen on 2021-26)."}
 
 
 _RANKS = {}
@@ -292,17 +293,19 @@ def reasoning(r, flagged):
         out.append(f"<b>🔨 SLAM:</b> both teams project as high-scoring ({both_proj}), the line is {line(t)}, "
                    "and both are good or better at 5-on-5, the strongest over spot the model has.")
     elif c == "1U":
-        big = [x for s_, x in S if ev_t[s_] == "great"][0]
+        # the team that made it a 1U: the higher 5v5 one (a saved call can predate a tier re-cut, so it may not be 'great' now)
+        s0, big = max(S, key=lambda sx: v(sx[0], "ev"))
         (s1, other), = [(s_, x) for s_, x in S if x != big]
+        then = "" if ev_t[s0] == "great" else " (as rated that day)"
         out.append(f"<b>1U:</b> both teams project as high-scoring ({both_proj}) and the line is {line(t)}; "
-                   f"{big} is great at 5-on-5 and can carry the over, but {other} is only {ev_t[s1]}, so it's an over but not a slam.")
+                   f"{big} is great at 5-on-5{then} and can carry the over, but {other} is only {ev_t[s1]}, so it's an over but not a slam.")
     elif c == "PASS":
         out.append(f"<b>PASS:</b> both teams project as high-scoring ({both_proj}) and the line is {line(t)}, "
                    f"but neither is great at 5-on-5 ({a} {ev_t['away']}, {h} {ev_t['home']}) and they aren't both good, "
                    "so there's no team to carry the over.")
     elif flagged:
         out.append(f"<b>AVOID:</b> both teams project as high-scoring ({both_proj}), but both face a Strong or Good goalie, "
-                   "and overs in that spot went only 47.5% / 49% (open / close) in 2021-26.")
+                   "and overs in that spot went only 46% / 45% (open / close) in 2021-26.")
     else:
         why = []
         low = [(s_, x) for s_, x in S if not hot[s_]]
@@ -1692,10 +1695,10 @@ def calibration_bins(p7, hit):
 CAL_MIN_GAMES = 10
 CALIBRATION_BACKTEST = [  # (bin label, games, mean predicted P(7+), share that went 7+): research/studies/p7_calibration.py
     # (tests.yml checks these against the current model every push and prints new numbers when they drift)
-    ("under 40%", 632, 0.3830, 0.3877),
-    ("40%–45%", 1732, 0.4260, 0.4457),
-    ("45%–50%", 1275, 0.4709, 0.4675),
-    ("50%+", 297, 0.5180, 0.5253),
+    ("under 40%", 853, 0.3769, 0.3834),
+    ("40%–45%", 1569, 0.4252, 0.4506),
+    ("45%–50%", 1158, 0.4717, 0.4715),
+    ("50%+", 356, 0.5224, 0.5309),
 ]
 
 
@@ -2174,17 +2177,18 @@ def backtest():
       <tr class='total sub-total'><td>2021–26</td><td class='num'>{BACKTEST_TOTAL[0]}</td>{roi(BACKTEST_TOTAL[1])}
       <td class='num'>{BACKTEST_TOTAL[2]}</td>{roi(BACKTEST_TOTAL[3])}</tr></tbody></table></div>
       <ul class='notes'>
-        <li><b>2022–26 is the headline.</b> In 2021-22 (about half of all 2021-26 bets, near break-even) the model had just
+        <li><b>2022–26 is the headline.</b> In 2021-22 (about half of all 2021-26 bets: {BACKTEST[0][2]:+.1f}% open, {BACKTEST[0][4]:+.1f}% close) the model had just
             started (2020-21 had no history), so its cutoff is the least like today's. 2022-26 is higher partly because it
             leaves that season out; its opening-line number is thin (no 2022-23 opening lines, few 2023-24 flags).</li>
         <li><b>Open</b> = betting the first line books post; <b>close</b> = the final line before puck drop. Counts differ
             because lines move into or out of 6 / 6.5 during the day.</li>
-        <li>53–55% wins; uncertainty about ±3–4% ROI, so the past edge is small and not proven. Line shopping added about
+        <li>55–56% wins; uncertainty about ±3–4% ROI, so the past edge is small and not proven. Line shopping added about
             <b>+2.2 pts</b> on the same picks. Goalie ratings are calibrated to match how goalies actually play.</li>
         <li><b>Injuries in the flag.</b> The table above is the rule without injuries. Live, the injury adjustment is in
             each team's projection before the cutoff test; with injuries from who actually dressed (the best case: live
             only knows the projected lineup) the live rule went 817 bets <b>+3.5%</b> at the close and 562 +3.7% at the open
-            in 2021-26, within noise of the table (research/studies/flag_injuries.py, Nov 10 2026).</li>
+            in 2021-26, within noise of the table as it was then (848 / +3.0%, 585 / +2.8%: the model before Dec 9 2026's
+            5-on-5 change; research/studies/flag_injuries.py, Nov 10 2026).</li>
         <li><b>Settings chosen with these results.</b> Most research studies judged ideas on accuracy and on these same
             seasons' units, and a few were kept or rejected partly on units, which makes the table somewhat optimistic.
             New studies are judged on accuracy first, with units shown with error bars.</li>
@@ -2704,7 +2708,8 @@ def build():
 <section><h2>Backtest · frozen rule, 2020+ data only</h2><div class="panel">{backtest()}</div></section>
 
 <section><h2>How it works</h2><div class="panel">
-<p style="margin:0">Each team's goals are projected separately for <b>5-on-5</b> (expected goals + actual goals for/against per 60) and the
+<p style="margin:0">Each team's goals are projected separately for <b>5-on-5</b> (expected goals + actual goals for/against per 60; the opposing defense's distance from average counts 1.3×,
+and a penalty-heavy matchup's extra power-play minutes come out of its 5-on-5 minutes) and the
 <b>power play</b> (PP and PK efficiency × penalties drawn and taken), plus other situations. The opposing <b>starting goalie's</b>
 goals saved above expected scales goals allowed, <b>back-to-backs</b> cut the tired team's scoring ~8% (opponent +6.5%), and
 <b>team skating speed</b> nudges fast teams up (+2% per step) and their opponents down (−1.7%). From about March, a team already

@@ -985,7 +985,7 @@ import retune
 _tl, _ = retune.tier_section(2026)
 _row = next((l for l in _tl if l.startswith("| 5v5")), "")
 check("October tier report: a 'Rule (two previous seasons)' column (2024-26 = the live cutoffs) beside the drift view",
-      any("Rule (two previous seasons)" in l for l in _tl) and _row.split("|")[3].strip() == "1.83 / 1.94 / 2.05 / 2.19", _row)
+      any("Rule (two previous seasons)" in l for l in _tl) and _row.split("|")[3].strip() == " / ".join(f"{c:.2f}" for c in dashboard.TIERS["ev"]), _row)
 
 print("backup odds (ESPN / DraftKings) and the line merge")
 _espn = odds.espn_lines(_load("espn_sb_20261111.json"))

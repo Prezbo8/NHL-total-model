@@ -30,7 +30,7 @@ import split_model as sm
 
 OUT_DIR = paths.data("monthly")
 # 2021-26 backtest, closing lines (what the dashboard's history sentences quote; fair cutoffs, Nov 10 2026)
-BACKTEST = {"SLAM": 0.578, "1U": 0.614, "PASS": 0.489, "AVOID": 0.49}  # tier cutoffs from earlier seasons (walk_forward_tiers.py)
+BACKTEST = {"SLAM": 0.578, "1U": 0.708, "PASS": 0.505, "AVOID": 0.488}  # tier cutoffs from earlier seasons (walk_forward_tiers.py)
 STATS = (("ev", "5v5", False), ("pp", "PP", False), ("gadj", "Gl", True), ("spd", "Spd", True))
 
 

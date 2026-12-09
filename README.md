@@ -10,7 +10,7 @@ A game is **flagged** when:
 
 1. the consensus line is **6 or 6.5** (never 5.5), and
 2. **both teams** are projected at or above the **high-scoring cutoff** (top 40% of last season's team
-   projections, re-fit every run; 3.096 goals on Dec 8 2026).
+   projections, re-fit every run; 3.104 goals in 2026-27).
 
 Every game gets a call:
 
@@ -31,7 +31,7 @@ over 6). It comes from the projected total and how evenly matched the teams are;
 
 Each team's goals are projected separately for:
 
-- **5-on-5**: expected goals + actual goals for/against per 60 (team attack × opponent defense × 5v5 minutes)
+- **5-on-5**: expected goals + actual goals for/against per 60 (team attack × opponent defense × 5v5 minutes; the opposing defense's distance from average counts 1.3×, and a penalty-heavy matchup's extra power-play minutes come out of its 5v5 minutes)
 - **Power play**: PP efficiency × opponent's penalty kill × power-play time (penalties drawn × penalties taken)
 - **Other situations**: 4-on-4, 3-on-3 overtime, empty nets (league average)
 - **Shorthanded goals + the shootout winner's goal**: 0.22 a game, league average (counted in betting totals)
@@ -63,16 +63,17 @@ Only data from the 2020-21 season onward is used.
 
 | | Bets | Win % | ROI |
 |---|---|---|---|
-| At the opening line | 585 | about 54% | +2.8% |
-| At the closing line | 848 | about 55% | +3.0% |
+| At the opening line | 558 | about 55% | +5.2% |
+| At the closing line | 797 | about 56% | +4.7% |
 | Line shopping (best book) | | | about +2 pts more |
 
 Headline, 2022-26 (2021-22, about half the bets, was flagged against a cutoff from the cold-start 2020-21 season):
-414 bets at the close, +5.5%; 155 at the open, +12.0% (thin: no 2022-23 opening lines). Settings fitted on these same
+391 bets at the close, +5.4%; 154 at the open, +10.6% (thin: no 2022-23 opening lines). Settings fitted on these same
 seasons (SLAM / 1U rule and tiers, speed, back-to-back, other goals, elimination) make both a little optimistic.
 
-Live rule with injuries (the injury adjustment is applied before the cutoff test; who actually dressed, best case):
-817 bets at the close +3.5%, 562 at the open +3.7%, within noise of the table (research/studies/flag_injuries.py).
+Live rule with injuries (the injury adjustment is applied before the cutoff test; who actually dressed, best case; the
+model before Dec 9 2026): 817 bets at the close +3.5%, 562 at the open +3.7%, within noise of that model's table
+(585 / +2.8% open, 848 / +3.0% close; research/studies/flag_injuries.py).
 
 The past edge is small (±3–4% uncertainty). The live paper-trading record decides whether it's real.
 Injury and lineup adjustments were backtested on who actually dressed (2021-26, research/studies/injury_backtest.py): they make projections more accurate and are about the right size.
