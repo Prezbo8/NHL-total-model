@@ -293,10 +293,12 @@ def reasoning(r, flagged):
         out.append(f"<b>🔨 SLAM:</b> both teams project as high-scoring ({both_proj}), the line is {line(t)}, "
                    "and both are good or better at 5-on-5, the strongest over spot the model has.")
     elif c == "1U":
-        big = [x for s_, x in S if ev_t[s_] == "great"][0]
+        # the team that made it a 1U: the higher 5v5 one (a saved call can predate a tier re-cut, so it may not be 'great' now)
+        s0, big = max(S, key=lambda sx: v(sx[0], "ev"))
         (s1, other), = [(s_, x) for s_, x in S if x != big]
+        then = "" if ev_t[s0] == "great" else " (by that day's cutoffs)"
         out.append(f"<b>1U:</b> both teams project as high-scoring ({both_proj}) and the line is {line(t)}; "
-                   f"{big} is great at 5-on-5 and can carry the over, but {other} is only {ev_t[s1]}, so it's an over but not a slam.")
+                   f"{big} is great at 5-on-5{then} and can carry the over, but {other} is only {ev_t[s1]}, so it's an over but not a slam.")
     elif c == "PASS":
         out.append(f"<b>PASS:</b> both teams project as high-scoring ({both_proj}) and the line is {line(t)}, "
                    f"but neither is great at 5-on-5 ({a} {ev_t['away']}, {h} {ev_t['home']}) and they aren't both good, "
