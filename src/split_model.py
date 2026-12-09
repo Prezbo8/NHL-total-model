@@ -183,7 +183,8 @@ def season_of(day):
 
 def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True, with_projector=False, roster_w=0.0,
                live_season=None, use_speed=True, record_detail=False, guess="mode", damp=1.0, pp_k=m.K_PP, pp_regress=None, w_def=0.0,
-               league_now=False, carry_franchise=False, speed_carry_fix=False, first_both=True, minutes=0.0, extra_detail=False):
+               league_now=False, carry_franchise=False, speed_carry_fix=False, first_both=True, minutes=0.0, extra_detail=False,
+               def_k=None, def_regress=None, def_exp=1.0, pen_k=None, pen_regress=None):
     """live_season: the season being projected. If it's newer than the data (e.g. opening day, before any
     of its games exist), last season's ratings are rolled over into this season's starting ratings.
     guess (known_starters=False): "mode" = the team's most common starter in its last 10 games;
@@ -207,6 +208,11 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
     0 = the live model. extra_detail (research, with record_detail): also each side's ratings vs league average (o5 / d5
     5v5 offense / opposing defense, opp / opk power play / opposing penalty kill, dr / tk penalties drawn / opponent's
     taken) and its projected PP and 5v5 seconds (pp_time, ev_time).
+    def_k / def_regress / def_exp (research, research/studies/defense_rating.py): K and REGRESS for the 5v5 defense
+    rating only (None = same as 5v5 offense, the live model), and an exponent on how far the opposing defense is from
+    this season's average defense (1.0 = live; above 1 = defense counts more, the average team unchanged).
+    pen_k / pen_regress (research, research/studies/penalty_ratings.py): K and REGRESS for the penalties drawn / taken
+    ratings only (None = same as 5v5, the live model).
 """
     starter, by_game, gg = m.load_goalies()
     # goalie history only from seasons that are part of this run (nothing before games' first season)
@@ -217,8 +223,10 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
     # shrink sizes = k games' worth of each denominator
     t5, tpp = avg("ev_iceTime"), (avg("pp_iceTime") + avg("pk_iceTime")) / 2
     kp = k if pp_k is None else pp_k
-    R = {"off5": Rate(k * t5), "def5": Rate(k * t5), "pp": Rate(kp * tpp), "pk": Rate(kp * tpp),
-         "drawn": Rate(k), "taken": Rate(k)}
+    kd = k if def_k is None else def_k    # research switches; live: both = k
+    kn = k if pen_k is None else pen_k
+    R = {"off5": Rate(k * t5), "def5": Rate(kd * t5), "pp": Rate(kp * tpp), "pk": Rate(kp * tpp),
+         "drawn": Rate(kn), "taken": Rate(kn)}
     lg_init = {"off5": avg("ev_xFor") / t5, "def5": avg("ev_xFor") / t5,
                "pp": avg("pp_xFor") / avg("pp_iceTime"), "pk": avg("pp_xFor") / avg("pp_iceTime"),
                "drawn": tpp, "taken": tpp}
@@ -263,6 +271,9 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
             avg_pp = (sum(R["drawn"].get(t) for t in ts) / len(ts)) * (sum(R["taken"].get(t) for t in ts) / len(ts)) / L["taken"] \
                 if ts else L["taken"]
             t5 = T5 - minutes * (pp_t[home] + pp_t[away] - 2 * avg_pp)
+        if def_exp != 1.0:  # research: this season's average defense (the exponent stretches teams around it, not the level)
+            ts = teams_now or set(R["def5"].prior)
+            def_mean = sum(R["def5"].get(t) for t in ts) / len(ts) if ts else L["def5"]
         def parts(att, dfn):
             if damp != 1.0:
                 rel = lambda key, t: (g[key][t] / L[key]) ** damp
@@ -270,7 +281,10 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
                 pp_time = L["taken"] * rel("drawn", att) * rel("taken", dfn)
                 pp = L["pp"] * rel("pp", att) * rel("pk", dfn) * pp_time
                 return ev, pp, other / 2
-            ev = g["off5"][att] * g["def5"][dfn] / L["def5"] * t5
+            if def_exp != 1.0:  # research: the opposing defense counts more (def_exp > 1) or less
+                ev = g["off5"][att] * g["def5"][dfn] / L["def5"] * (g["def5"][dfn] / def_mean) ** (def_exp - 1) * t5
+            else:
+                ev = g["off5"][att] * g["def5"][dfn] / L["def5"] * t5
             pp_time = g["drawn"][att] * g["taken"][dfn] / L["taken"]
             pp = g["pp"][att] * g["pk"][dfn] / L["pk"] * pp_time
             return ev, pp, other / 2
@@ -285,7 +299,8 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
             out.append((ev + pp + oth) * (1 + gadj) * f * spd + EXTRA / 2)
             det[side] = {"ev": ev, "pp": pp, "oth": oth + EXTRA / 2 / ((1 + gadj) * f * spd), "gadj": gadj, "b2badj": f - 1, "spd": spd - 1}
             if extra_detail:  # research only: never set by the live run (these would become paper-log columns)
-                det[side].update(o5=g["off5"][att] / L["off5"], d5=g["def5"][dfn] / L["def5"], opp=g["pp"][att] / L["pp"],
+                d5 = g["def5"][dfn] / L["def5"] * ((g["def5"][dfn] / def_mean) ** (def_exp - 1) if def_exp != 1.0 else 1.0)  # as used
+                det[side].update(o5=g["off5"][att] / L["off5"], d5=d5, opp=g["pp"][att] / L["pp"],
                                  opk=g["pk"][dfn] / L["pk"], dr=g["drawn"][att] / L["drawn"], tk=g["taken"][dfn] / L["taken"],
                                  pp_time=pp_t[att], ev_time=t5)
         return (out[0], out[1], det) if detail else (out[0], out[1])
@@ -343,8 +358,9 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
                 if (r.gameId, t) in starter:
                     recent[t] = (recent.get(t, []) + [starter[(r.gameId, t)]])[-10:]
         if season != last:  # keep the current season's ratings live for today's games
+            reg = {"pp": pp_regress, "pk": pp_regress, "def5": def_regress, "drawn": pen_regress, "taken": pen_regress}  # research; None = regress
             for key, rate in R.items():
-                rate.end_season(pp_regress if pp_regress is not None and key in ("pp", "pk") else regress)
+                rate.end_season(regress if reg.get(key) is None else reg[key])
     if last > games.season.max():  # new season with no games yet: start it like any other season
         gs.new_season()
     proj = pd.DataFrame(rows, columns=["gameId", "season", "gameDate", "home", "away", "proj", "total", "lam_h", "lam_a"])

@@ -78,6 +78,20 @@ def sides(p, games):
     return pd.concat(out, ignore_index=True)
 
 
+def rating_sizes(t):
+    """{period: (b, se)}: section 2's Poisson fit on sides() rows (season >= 2021). b[0] = level, b[1..6] = RATINGS in
+    order, b[7] = the opposing goalie; size = 1 + b."""
+    fits = {}
+    for label, (a, b) in PERIODS:
+        u = t[t.season.between(a, b)]
+        mult = (1 + u.gadj) * (1 + u.b2badj) * (1 + u.spd)
+        share = {"ev": u.ev * mult / u.lam, "pp": u.pp * mult / u.lam}
+        X = [share[part] * np.log(u[k]) for _, k, part in RATINGS]
+        X.append((u.lam - sm.EXTRA / 2) / u.lam * np.log(1 + u.gadj))  # the goalie factor moves all but the fixed extra
+        fits[label] = poisson_fit(np.column_stack(X), u.goals.values.astype(float), np.log(u.lam.values))
+    return fits
+
+
 def main():
     games = sm.load_split()
     p = sm.walk_split(games, known_starters=True, record_detail=True, extra_detail=True)
@@ -95,15 +109,7 @@ def main():
 
     print("\n2. How much each rating should count (1.00 = right size; >1 too flat, <1 too spread out; 90% range):")
     print(f"   {'rating':22s} " + " ".join(f"{label:>22s}" for label, _ in PERIODS))
-    fits = {}
-    for label, (a, b) in PERIODS:
-        u = t[t.season.between(a, b)]
-        mult = (1 + u.gadj) * (1 + u.b2badj) * (1 + u.spd)
-        share = {"ev": u.ev * mult / u.lam, "pp": u.pp * mult / u.lam}
-        X = [share[part] * np.log(u[k]) for _, k, part in RATINGS]
-        X.append((u.lam - sm.EXTRA / 2) / u.lam * np.log(1 + u.gadj))  # the goalie factor moves all but the fixed extra
-        b, se = poisson_fit(np.column_stack(X), u.goals.values.astype(float), np.log(u.lam.values))
-        fits[label] = (b, se)
+    fits = rating_sizes(t)
     for i, name in enumerate([r[0] for r in RATINGS] + ["opposing goalie"]):
         cells = []
         for label, _ in PERIODS:
