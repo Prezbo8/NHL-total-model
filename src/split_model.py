@@ -183,7 +183,7 @@ def season_of(day):
 
 def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True, with_projector=False, roster_w=0.0,
                live_season=None, use_speed=True, record_detail=False, guess="mode", damp=1.0, pp_k=m.K_PP, pp_regress=None, w_def=0.0,
-               league_now=False, carry_franchise=False, speed_carry_fix=False, first_both=True):
+               league_now=False, carry_franchise=False, speed_carry_fix=False, first_both=True, minutes=0.0, extra_detail=False):
     """live_season: the season being projected. If it's newer than the data (e.g. opening day, before any
     of its games exist), last season's ratings are rolled over into this season's starting ratings.
     guess (known_starters=False): "mode" = the team's most common starter in its last 10 games;
@@ -201,6 +201,12 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
     2024-25 from Arizona's ratings; Arizona's speed carries to Utah only from 2024-25 (not into Arizona's own 2022-24
     games). first_both: the first season's starting league averages use home AND away teams (live from Nov 10 2026;
     False = home only, the model before).
+    minutes (research, research/studies/minutes_add_up.py): every game gets the league's average 5v5 minutes while its
+    power-play minutes follow the matchup, so a penalty-heavy game is projected as if it ran past 60 minutes. minutes = the
+    share of the matchup's extra PP minutes (both teams, vs this season's average matchup) taken out of its 5v5 minutes;
+    0 = the live model. extra_detail (research, with record_detail): also each side's ratings vs league average (o5 / d5
+    5v5 offense / opposing defense, opp / opk power play / opposing penalty kill, dr / tk penalties drawn / opponent's
+    taken) and its projected PP and 5v5 seconds (pp_time, ev_time).
 """
     starter, by_game, gg = m.load_goalies()
     # goalie history only from seasons that are part of this run (nothing before games' first season)
@@ -249,14 +255,22 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
         and the opposing goalie / back-to-back adjustments (as fractions, e.g. -0.05)."""
         L = {key: lg_now(key) for key in R}
         g = {key: {t: L[key] if t == "AVG" else R[key].get(t) for t in (home, away)} for key in R}  # 'AVG' = a league-average team
+        t5 = T5  # 5v5 seconds in this game: the league average (live)
+        if minutes or extra_detail:
+            pp_t = {att: g["drawn"][att] * g["taken"][dfn] / L["taken"] for att, dfn in ((home, away), (away, home))}
+        if minutes:  # research: the matchup's PP minutes beyond this season's average matchup come out of its 5v5 minutes
+            ts = teams_now or set(R["drawn"].prior)
+            avg_pp = (sum(R["drawn"].get(t) for t in ts) / len(ts)) * (sum(R["taken"].get(t) for t in ts) / len(ts)) / L["taken"] \
+                if ts else L["taken"]
+            t5 = T5 - minutes * (pp_t[home] + pp_t[away] - 2 * avg_pp)
         def parts(att, dfn):
             if damp != 1.0:
                 rel = lambda key, t: (g[key][t] / L[key]) ** damp
-                ev = L["off5"] * rel("off5", att) * rel("def5", dfn) * T5
+                ev = L["off5"] * rel("off5", att) * rel("def5", dfn) * t5
                 pp_time = L["taken"] * rel("drawn", att) * rel("taken", dfn)
                 pp = L["pp"] * rel("pp", att) * rel("pk", dfn) * pp_time
                 return ev, pp, other / 2
-            ev = g["off5"][att] * g["def5"][dfn] / L["def5"] * T5
+            ev = g["off5"][att] * g["def5"][dfn] / L["def5"] * t5
             pp_time = g["drawn"][att] * g["taken"][dfn] / L["taken"]
             pp = g["pp"][att] * g["pk"][dfn] / L["pk"] * pp_time
             return ev, pp, other / 2
@@ -270,6 +284,10 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
             gadj = -goalie_skill(goalie)
             out.append((ev + pp + oth) * (1 + gadj) * f * spd + EXTRA / 2)
             det[side] = {"ev": ev, "pp": pp, "oth": oth + EXTRA / 2 / ((1 + gadj) * f * spd), "gadj": gadj, "b2badj": f - 1, "spd": spd - 1}
+            if extra_detail:  # research only: never set by the live run (these would become paper-log columns)
+                det[side].update(o5=g["off5"][att] / L["off5"], d5=g["def5"][dfn] / L["def5"], opp=g["pp"][att] / L["pp"],
+                                 opk=g["pk"][dfn] / L["pk"], dr=g["drawn"][att] / L["drawn"], tk=g["taken"][dfn] / L["taken"],
+                                 pp_time=pp_t[att], ev_time=t5)
         return (out[0], out[1], det) if detail else (out[0], out[1])
 
     last = max(games.season.max(), live_season or 0)
