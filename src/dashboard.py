@@ -296,7 +296,7 @@ def reasoning(r, flagged):
         # the team that made it a 1U: the higher 5v5 one (a saved call can predate a tier re-cut, so it may not be 'great' now)
         s0, big = max(S, key=lambda sx: v(sx[0], "ev"))
         (s1, other), = [(s_, x) for s_, x in S if x != big]
-        then = "" if ev_t[s0] == "great" else " (by that day's cutoffs)"
+        then = "" if ev_t[s0] == "great" else " (as rated that day)"
         out.append(f"<b>1U:</b> both teams project as high-scoring ({both_proj}) and the line is {line(t)}; "
                    f"{big} is great at 5-on-5{then} and can carry the over, but {other} is only {ev_t[s1]}, so it's an over but not a slam.")
     elif c == "PASS":
