@@ -21,6 +21,10 @@ Prints how often the extra part moves a team's goals and the biggest cases, whet
 missed (slope 1 = right size), the shared scorecard with 90% noise ranges (research/lib/judge.py), accuracy in the
 team-games it touches, and the SLAM / 1U picks at the close that change.
 
+Verdict (Dec 9 2026): no change. "missed" was better on every accuracy measure but all within noise (17 SLAM / 1U picks
+change); "all" made units worse beyond noise. Run on the model before Dec 9 2026 (re-running now starts from the live
+model with defense x1.30 and the minutes fix).
+
   python3 research/studies/returning_prior_gap.py      # needs data/dressed.csv (research/lib/lineups_hist.py download)
 """
 import os as _os

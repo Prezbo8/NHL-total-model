@@ -16,6 +16,12 @@ Prints:
   5. Each season's mean projected minus actual (the level must not drift).
   6. SLAM / 1U picks at the close that change.
 
+Verdict (Dec 9 2026): 1.0 ADOPTED (model.MINUTES), together with defense x1.30 (defense_minutes.py). Alone: team-goal
+deviance 2021-23 -0.00169 and its first 20 games -0.00185 (both better beyond noise), 2023-26 -0.00039 (within noise),
+line log loss tied, units within noise, level unchanged; 83 of 662 SLAM / 1U picks dropped, 53 added. Only ~60% of the
+projected extra PP minutes happen (slope 0.56 / 0.61), but steadier penalty ratings didn't help (penalty_ratings.py).
+"live" / 0.0 in the output = the model before Dec 9 2026.
+
   python3 research/studies/minutes_add_up.py
 """
 import os as _os
@@ -48,7 +54,8 @@ def fit(x, y):
 
 def main():
     games = sm.load_split()
-    runs = {k: sm.walk_split(games, known_starters=False, record_detail=True, extra_detail=True, minutes=k) for k in (0.0, 0.5, 1.0)}
+    runs = {k: sm.walk_split(games, known_starters=False, record_detail=True, extra_detail=True, minutes=k, def_exp=1.0)  # def_exp:
+            for k in (0.0, 0.5, 1.0)}  # the model before Dec 9 2026, as tested
     live, full = runs[0.0], runs[1.0]
     x = full.merge(games[["gameId", "ev_iceTime", "pp_iceTime", "pk_iceTime"]], on="gameId")
     x = x[x.season >= 2021]

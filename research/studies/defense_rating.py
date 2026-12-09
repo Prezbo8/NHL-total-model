@@ -15,6 +15,12 @@ Prints the grid (team-goal deviance by half, early season, this season, and the 
 ratings_check.py: 1.00 = right), then for each family's pick: the shared scorecard with 90% noise ranges
 (research/lib/judge.py), each season's level, and the SLAM / 1U picks at the close that change.
 
+Verdict (Dec 9 2026): exponent 1.30 ADOPTED (model.DEF_EXP), together with the minutes fix (defense_minutes.py).
+Picked on 2021-23; on 2023-26: team-goal deviance -0.00027 and first 20 games +0.00097 (both within noise), line log loss
+-0.0005 at the open and the close (better beyond noise), units within noise, level unchanged; defense size 1.28 / 1.31
+-> 0.99 / 1.01; 69 of 662 SLAM / 1U picks dropped, 53 added, 36 SLAM <-> 1U. Less pull rejected: its 2021-23 pick
+(REGRESS 0) was worse on 2023-26, first 20 games beyond noise. "live" in the output = the model before Dec 9 2026.
+
   python3 research/studies/defense_rating.py
 """
 import os as _os
@@ -31,11 +37,13 @@ from returning_players import picks
 PULL = [(k, r) for k in (15, 10, 7, 5) for r in (0.33, 0.2, 0.1, 0.0)]
 EXPONENTS = (1.15, 1.3, 1.45, 1.6)
 ACC = ("dev 21-23", "dev 23-26", "early 21-23", "early 23-26", "dev 26-27")
+BEFORE = {"def_exp": 1.0, "minutes": 0.0}  # the model these studies were run on: both switches went live Dec 9 2026
 
 
 def run(games, **kw):
-    """walk_split as the backtest (usual-starter guess), with the detail the size check needs."""
-    return sm.walk_split(games, known_starters=False, record_detail=True, extra_detail=True, **kw)
+    """walk_split as the backtest (usual-starter guess), with the detail the size check needs, starting from the model
+    before Dec 9 2026 (BEFORE: also used by penalty_ratings.py and defense_minutes.py) so the recorded numbers come out."""
+    return sm.walk_split(games, known_starters=False, record_detail=True, extra_detail=True, **{**BEFORE, **kw})
 
 
 def acc(p, games):

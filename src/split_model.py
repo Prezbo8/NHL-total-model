@@ -1,6 +1,7 @@
 """Variant: project goals separately for 5-on-5 and power play / penalty kill.
 
-home goals = 5v5 (home 5v5 offense x away 5v5 defense x 5v5 minutes)
+home goals = 5v5 (home 5v5 offense x away 5v5 defense x 5v5 minutes; the defense's distance from this season's average
+                  counts 1.3x, and the matchup's extra PP minutes come out of its 5v5 minutes)
            + PP  (home PP x away PK x [home penalties drawn x away penalties taken])
            + other (4v4, 3v3 OT, empty nets...: league average)
            + extra (shorthanded goals + the shootout winner's goal: league average, not scaled by goalie etc.)
@@ -183,8 +184,8 @@ def season_of(day):
 
 def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True, with_projector=False, roster_w=0.0,
                live_season=None, use_speed=True, record_detail=False, guess="mode", damp=1.0, pp_k=m.K_PP, pp_regress=None, w_def=0.0,
-               league_now=False, carry_franchise=False, speed_carry_fix=False, first_both=True, minutes=0.0, extra_detail=False,
-               def_k=None, def_regress=None, def_exp=1.0, pen_k=None, pen_regress=None):
+               league_now=False, carry_franchise=False, speed_carry_fix=False, first_both=True, minutes=m.MINUTES, extra_detail=False,
+               def_k=None, def_regress=None, def_exp=m.DEF_EXP, pen_k=None, pen_regress=None):
     """live_season: the season being projected. If it's newer than the data (e.g. opening day, before any
     of its games exist), last season's ratings are rolled over into this season's starting ratings.
     guess (known_starters=False): "mode" = the team's most common starter in its last 10 games;
@@ -202,15 +203,16 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
     2024-25 from Arizona's ratings; Arizona's speed carries to Utah only from 2024-25 (not into Arizona's own 2022-24
     games). first_both: the first season's starting league averages use home AND away teams (live from Nov 10 2026;
     False = home only, the model before).
-    minutes (research, research/studies/minutes_add_up.py): every game gets the league's average 5v5 minutes while its
-    power-play minutes follow the matchup, so a penalty-heavy game is projected as if it ran past 60 minutes. minutes = the
-    share of the matchup's extra PP minutes (both teams, vs this season's average matchup) taken out of its 5v5 minutes;
-    0 = the live model. extra_detail (research, with record_detail): also each side's ratings vs league average (o5 / d5
+    minutes (research/studies/minutes_add_up.py; live model.MINUTES = 1.0 from Dec 9 2026): the share of the matchup's
+    extra PP minutes (both teams, vs this season's average matchup) taken out of its 5v5 minutes. 0 = the model before:
+    every game got the league's average 5v5 minutes while its power-play minutes followed the matchup, so a penalty-heavy
+    game was projected as if it ran past 60 minutes. extra_detail (research, with record_detail): also each side's ratings vs league average (o5 / d5
     5v5 offense / opposing defense, opp / opk power play / opposing penalty kill, dr / tk penalties drawn / opponent's
     taken) and its projected PP and 5v5 seconds (pp_time, ev_time).
-    def_k / def_regress / def_exp (research, research/studies/defense_rating.py): K and REGRESS for the 5v5 defense
-    rating only (None = same as 5v5 offense, the live model), and an exponent on how far the opposing defense is from
-    this season's average defense (1.0 = live; above 1 = defense counts more, the average team unchanged).
+    def_k / def_regress (research, research/studies/defense_rating.py): K and REGRESS for the 5v5 defense rating only
+    (None = same as 5v5 offense, the live model). def_exp (live model.DEF_EXP = 1.3 from Dec 9 2026, defense_rating.py):
+    an exponent on how far the opposing defense is from this season's average defense (above 1 = defense counts more, the
+    average team unchanged; 1.0 = the model before, where defense counted ~30% too little: ratings_check.py).
     pen_k / pen_regress (research, research/studies/penalty_ratings.py): K and REGRESS for the penalties drawn / taken
     ratings only (None = same as 5v5, the live model).
 """
@@ -263,15 +265,15 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
         and the opposing goalie / back-to-back adjustments (as fractions, e.g. -0.05)."""
         L = {key: lg_now(key) for key in R}
         g = {key: {t: L[key] if t == "AVG" else R[key].get(t) for t in (home, away)} for key in R}  # 'AVG' = a league-average team
-        t5 = T5  # 5v5 seconds in this game: the league average (live)
+        t5 = T5  # 5v5 seconds in this game: the league average, less the matchup's extra PP minutes (minutes)
         if minutes or extra_detail:
             pp_t = {att: g["drawn"][att] * g["taken"][dfn] / L["taken"] for att, dfn in ((home, away), (away, home))}
-        if minutes:  # research: the matchup's PP minutes beyond this season's average matchup come out of its 5v5 minutes
+        if minutes:  # the matchup's PP minutes beyond this season's average matchup come out of its 5v5 minutes
             ts = teams_now or set(R["drawn"].prior)
             avg_pp = (sum(R["drawn"].get(t) for t in ts) / len(ts)) * (sum(R["taken"].get(t) for t in ts) / len(ts)) / L["taken"] \
                 if ts else L["taken"]
             t5 = T5 - minutes * (pp_t[home] + pp_t[away] - 2 * avg_pp)
-        if def_exp != 1.0:  # research: this season's average defense (the exponent stretches teams around it, not the level)
+        if def_exp != 1.0:  # this season's average defense (the exponent stretches teams around it, not the level)
             ts = teams_now or set(R["def5"].prior)
             def_mean = sum(R["def5"].get(t) for t in ts) / len(ts) if ts else L["def5"]
         def parts(att, dfn):
@@ -281,7 +283,7 @@ def walk_split(games, k=m.K, w=m.W_GOALS, regress=m.REGRESS, known_starters=True
                 pp_time = L["taken"] * rel("drawn", att) * rel("taken", dfn)
                 pp = L["pp"] * rel("pp", att) * rel("pk", dfn) * pp_time
                 return ev, pp, other / 2
-            if def_exp != 1.0:  # research: the opposing defense counts more (def_exp > 1) or less
+            if def_exp != 1.0:  # the opposing defense counts more (def_exp > 1) or less
                 ev = g["off5"][att] * g["def5"][dfn] / L["def5"] * (g["def5"][dfn] / def_mean) ** (def_exp - 1) * t5
             else:
                 ev = g["off5"][att] * g["def5"][dfn] / L["def5"] * t5

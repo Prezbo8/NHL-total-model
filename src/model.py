@@ -30,6 +30,8 @@ STATS_MAX_AGE = 30 * 3600  # hourly runs alert when the stats run hasn't worked 
 
 K = 15          # games of "last season" weight before this season's games take over
 K_PP = 25       # same for the power-play / penalty-kill ratings: small samples, so last season counts longer (research/studies/pp_shrink.py)
+DEF_EXP = 1.3   # the opposing 5v5 defense's distance from this season's average defense counts 1.3x (research/studies/defense_rating.py)
+MINUTES = 1.0   # a matchup's power-play minutes beyond the average matchup come out of its 5v5 minutes (minutes_add_up.py)
 W_GOALS = 0.5   # offense/defense metric = W_GOALS*goals + (1-W_GOALS)*xG
 REGRESS = 0.33  # pull last season's rating this far back to league average
 G_SHRINK = 200  # xG faced before a goalie's own record counts as much as "average goalie" (calibrated: ratings match actual play)

@@ -12,6 +12,13 @@ Prints the shared scorecard (research/lib/judge.py) with 90% noise ranges for ea
 totals, the defense size (research/studies/ratings_check.py; 1.00 = right), and the SLAM / 1U picks at the close that
 change vs live and vs defense alone.
 
+Verdict (Dec 9 2026): BOTH ADOPTED (model.DEF_EXP = 1.3, model.MINUTES = 1.0). Together vs the model before: team-goal
+deviance 2021-23 -0.00244 (beyond noise, but where both were picked), 2023-26 -0.00065, first 20 games 2023-26 +0.00091,
+line log loss -0.0006 close / -0.0007 open, SLAM+1U +8.3u open / +13.8u close (all within noise); this season so far
+1.04336 -> 1.04021; level unchanged; projected-total sd 0.398 -> 0.413. Minutes on top of defense: 2021-23 -0.00159 and
+its first 20 games -0.00170, both beyond noise. 116 of 662 SLAM / 1U picks dropped, 69 added, 58 SLAM <-> 1U.
+"live" in the output = the model before Dec 9 2026 (defense_rating.BEFORE); "defense + minutes" is the live model since.
+
   python3 research/studies/defense_minutes.py
 """
 import os as _os

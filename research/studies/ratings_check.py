@@ -17,6 +17,12 @@ Walk-forward (every game projected only from games before it), with the real sta
      what the model without the adjustment missed on what the players say, offense side and defense side
      (1.00 = the right size at the live 1.15x).
 
+Result (Dec 9 2026, the model before that day): team projections about right (fifths slope 1.07 / 0.93 / 1.24 for
+2021-23 / 2023-26 / 2026-27); goalies well calibrated (size 1.41 / 0.76 / 1.53, ~1 on average); the opponent's 5v5
+defense too flat (1.28 / 1.31 / 1.65) -> defense_rating.py, x1.30 adopted; the opponent's penalties-taken rating carries
+almost no signal (-0.82 / 0.88 / -0.19) -> penalty_ratings.py, rejected; players, noisy: offense side 1.58 / 1.10,
+defense side 2.82 / 1.16. Re-running checks the live model (from Dec 9 2026 with defense x1.30: size ~1.00).
+
   python3 research/studies/ratings_check.py      # part 4 needs data/dressed.csv (research/lib/lineups_hist.py download)
 """
 import os as _os

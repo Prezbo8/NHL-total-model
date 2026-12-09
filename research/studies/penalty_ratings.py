@@ -16,6 +16,11 @@ with steadier PP minutes it may keep the gain and move fewer.
      that change, for: the penalty pick, + minutes, minutes alone (1.0, as minutes_add_up.py), the defense pick
      (research/studies/defense_rating.py) and everything together.
 
+Verdict (Dec 9 2026): REJECTED. The 2021-23 pick hit the edge of the grid (K 200, REGRESS 0.85) and failed on 2023-26:
+first 20 games worse beyond noise, line log loss worse, SLAM+1U -15.7u at the close; its 2021-23 gain was a level shift
+(2025-26 mean projected minus actual -0.174 -> -0.282). The minutes fix went live without it (defense_minutes.py).
+"live" in the output = the model before Dec 9 2026 (defense_rating.BEFORE).
+
   python3 research/studies/penalty_ratings.py
 """
 import os as _os

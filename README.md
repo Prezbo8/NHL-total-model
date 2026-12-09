@@ -31,7 +31,7 @@ over 6). It comes from the projected total and how evenly matched the teams are;
 
 Each team's goals are projected separately for:
 
-- **5-on-5**: expected goals + actual goals for/against per 60 (team attack × opponent defense × 5v5 minutes)
+- **5-on-5**: expected goals + actual goals for/against per 60 (team attack × opponent defense × 5v5 minutes; the opposing defense's distance from average counts 1.3×, and a penalty-heavy matchup's extra power-play minutes come out of its 5v5 minutes)
 - **Power play**: PP efficiency × opponent's penalty kill × power-play time (penalties drawn × penalties taken)
 - **Other situations**: 4-on-4, 3-on-3 overtime, empty nets (league average)
 - **Shorthanded goals + the shootout winner's goal**: 0.22 a game, league average (counted in betting totals)
