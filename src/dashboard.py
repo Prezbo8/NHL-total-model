@@ -2177,17 +2177,18 @@ def backtest():
       <tr class='total sub-total'><td>2021–26</td><td class='num'>{BACKTEST_TOTAL[0]}</td>{roi(BACKTEST_TOTAL[1])}
       <td class='num'>{BACKTEST_TOTAL[2]}</td>{roi(BACKTEST_TOTAL[3])}</tr></tbody></table></div>
       <ul class='notes'>
-        <li><b>2022–26 is the headline.</b> In 2021-22 (about half of all 2021-26 bets, near break-even) the model had just
+        <li><b>2022–26 is the headline.</b> In 2021-22 (about half of all 2021-26 bets: {BACKTEST[0][2]:+.1f}% open, {BACKTEST[0][4]:+.1f}% close) the model had just
             started (2020-21 had no history), so its cutoff is the least like today's. 2022-26 is higher partly because it
             leaves that season out; its opening-line number is thin (no 2022-23 opening lines, few 2023-24 flags).</li>
         <li><b>Open</b> = betting the first line books post; <b>close</b> = the final line before puck drop. Counts differ
             because lines move into or out of 6 / 6.5 during the day.</li>
-        <li>53–55% wins; uncertainty about ±3–4% ROI, so the past edge is small and not proven. Line shopping added about
+        <li>55–56% wins; uncertainty about ±3–4% ROI, so the past edge is small and not proven. Line shopping added about
             <b>+2.2 pts</b> on the same picks. Goalie ratings are calibrated to match how goalies actually play.</li>
         <li><b>Injuries in the flag.</b> The table above is the rule without injuries. Live, the injury adjustment is in
             each team's projection before the cutoff test; with injuries from who actually dressed (the best case: live
             only knows the projected lineup) the live rule went 817 bets <b>+3.5%</b> at the close and 562 +3.7% at the open
-            in 2021-26, within noise of the table (research/studies/flag_injuries.py, Nov 10 2026).</li>
+            in 2021-26, within noise of the table as it was then (848 / +3.0%, 585 / +2.8%: the model before Dec 9 2026's
+            5-on-5 change; research/studies/flag_injuries.py, Nov 10 2026).</li>
         <li><b>Settings chosen with these results.</b> Most research studies judged ideas on accuracy and on these same
             seasons' units, and a few were kept or rejected partly on units, which makes the table somewhat optimistic.
             New studies are judged on accuracy first, with units shown with error bars.</li>
@@ -2707,7 +2708,8 @@ def build():
 <section><h2>Backtest · frozen rule, 2020+ data only</h2><div class="panel">{backtest()}</div></section>
 
 <section><h2>How it works</h2><div class="panel">
-<p style="margin:0">Each team's goals are projected separately for <b>5-on-5</b> (expected goals + actual goals for/against per 60) and the
+<p style="margin:0">Each team's goals are projected separately for <b>5-on-5</b> (expected goals + actual goals for/against per 60; the opposing defense's distance from average counts 1.3×,
+and a penalty-heavy matchup's extra power-play minutes come out of its 5-on-5 minutes) and the
 <b>power play</b> (PP and PK efficiency × penalties drawn and taken), plus other situations. The opposing <b>starting goalie's</b>
 goals saved above expected scales goals allowed, <b>back-to-backs</b> cut the tired team's scoring ~8% (opponent +6.5%), and
 <b>team skating speed</b> nudges fast teams up (+2% per step) and their opponents down (−1.7%). From about March, a team already
