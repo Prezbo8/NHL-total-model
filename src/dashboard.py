@@ -856,7 +856,7 @@ def day_table(g):
                     f"<td rowspan='2'>{gtime}{callpill}<br>{ln}</td>")
         mu, kpt = matchup(r), key_players(r, kp)
         if mu and kpt:  # one button opens both: side by side on a wide screen (1280px+), stacked below that
-            mu = (f"<details class='mu-why'><summary>Matchup &amp; key players</summary>"
+            mu = (f"<details class='mu-why'><summary>Key players &amp; matchup</summary>"
                   f"<div class='mu-pair'><div>{kpt}</div><div class='mu-m'>{mu}</div></div></details>")
         else:
             mu = f"<details class='mu-why'><summary>Matchup: 5-on-5 &amp; power play</summary>{mu}</details>" if mu else ""
