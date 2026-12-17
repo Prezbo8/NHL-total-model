@@ -2673,6 +2673,8 @@ CHECK_LABELS = {  # each data check (named as it fails) -> what it means when it
     "DailyFaceoff goalies incomplete": "DailyFaceoff named the starters", "Rotowire goalies incomplete": "Rotowire named the starters",
     "GoaliePost goalies incomplete": "GoaliePost named the starters",
     "Starting goalie unknown at puck drop": "Every starter known at puck drop", "DailyFaceoff lineups out of date": "DailyFaceoff lineups current",
+    "Consensus line off your books": "Consensus line matches your books",
+    "Action Network and ESPN lines disagree": "Action Network matches ESPN (DraftKings)",
     "Team rankings": "Team rankings saved", "Team form": "Form view saved", "Game notes form": "Game notes form saved",
     "Key players": "Key players saved", "Projection moves": "Projection moves saved"}
 
@@ -2693,7 +2695,7 @@ def data_checks(stats_path=None, run_path=None):
         return ""
     old = (pd.Timestamp.now(tz="America/New_York") - m_at).total_seconds() / 3600 > 30
     groups = (("Once-a-day run", m_at, set(ms.get("failed") or []), "Data freshness check", selfcheck.MORNING, old),
-              ("Hourly run", h_at, set(hs.get("failed") or []), "Self-check", selfcheck.NAMES, False))
+              ("Hourly run", h_at, set(hs.get("failed") or []), "Self-check", selfcheck.NAMES + selfcheck.LINES, False))
     lines, bad, n = [], 0, 0
     for title, at, failed, crash, names, stale in groups:
         why = " — not run for 30+ hours" if stale else " — the check itself failed" if crash in failed else ""
@@ -2705,7 +2707,8 @@ def data_checks(stats_path=None, run_path=None):
     head = (f"All {n} passing<span class='runok'>✓</span>" if not bad
             else f"{bad} of {n} failing<span class='runbad'>⚠</span>")
     text = ("Checks the data itself, not only that each download worked: every input must cover the games played, "
-            "and every source the teams that played. A failing check shows ⚠ here and opens an alert after 2 runs.\n" + "\n".join(lines))
+            "every source the teams that played, and tonight's lines must agree with your books and with ESPN. "
+            "A failing check shows ⚠ here and opens an alert after 2 runs.\n" + "\n".join(lines))
     return f"<div class='lrgrp'>{tip('Data checks', text, 'tr down')}<b>{head}</b></div>"
 
 

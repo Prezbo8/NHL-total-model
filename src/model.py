@@ -575,20 +575,24 @@ def stale_inputs(games, season):
     return out
 
 
-def self_check():
-    """The hourly self-check (src/selfcheck.py) on the paper log, at the end of a live run: each of its checks becomes a
-    passing or failing health result. If the check itself crashes, 'Self-check' fails and the others keep their state."""
+def self_check(consensus=None, books=None, espn=None):
+    """The hourly self-check (src/selfcheck.py) on the paper log, at the end of a live run, plus the line checks on
+    tonight's games not started (consensus lines, the owner's books, ESPN's DraftKings: selfcheck.lines): each check
+    becomes a passing or failing health result. If the check itself crashes, 'Self-check' fails and the others keep
+    their state."""
     import health
     import paper
     import selfcheck
-    got = health.attempt("Self-check", lambda: selfcheck.run(paper.read_log()), waits=[])
+    got = health.attempt("Self-check", lambda: {**selfcheck.run(paper.read_log()),
+                                                **selfcheck.lines(consensus or {}, books or {}, espn or {})}, waits=[])
     if got is None:
         return
-    for name in selfcheck.NAMES:
+    for name in selfcheck.NAMES + selfcheck.LINES:
         health._results[name] = got.get(name)
     if not got:
         health.note("✓ Self-check: past games settled, actual starters recorded, every goalie source and the lineups "
-                    "covered the teams that played")
+                    "covered the teams that played" + (f"; tonight's lines match your books{' and ESPN' if espn else ''}"
+                                                       if consensus else ""))
 
 
 def daily_stats(day=None):
@@ -798,6 +802,12 @@ def today(day=None, preview=False):
     espn = {}
     if missing:
         espn = odds.espn_lines(health.attempt("ESPN odds (backup)", lambda: odds.espn_scoreboard(date.fromisoformat(day)), {}, waits=[]))
+    elif upcoming and not preview:  # also the line check's second feed (self_check): not needed as a backup, so a
+        try:                        # failure only skips that check
+            espn = odds.espn_lines(odds.espn_scoreboard(date.fromisoformat(day)))
+        except Exception as e:
+            print(f"(ESPN odds for the line check failed: {type(e).__name__}: {e}; check skipped)")
+    espn_odds = espn  # for the line check at the end of the run (the name espn is reused below for ESPN injuries)
     saved = {}
     if missing and not preview:
         today_log = paper.read_log()
@@ -1058,7 +1068,7 @@ def today(day=None, preview=False):
         store.sync_log(paper.read_log())
         print(f"(paper log: {added} new games, {upgraded} newly flagged, in {paper.LOG})")
         logged = (f"; logged {health.plural(added, 'new game')}" if added else "") + (f"; {upgraded} newly flagged" if upgraded else "")
-        self_check()
+        self_check({k: lines[k]["now"] for k in upcoming if line_src.get(k) == odds.CONSENSUS}, shop, espn_odds)
     health.note(f"✓ Projected {what}{logged}")
     bad = health.finish()
     print("(all data sources OK)" if not bad else f"(still failing after retries: {', '.join(bad)})")
