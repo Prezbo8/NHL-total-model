@@ -16,6 +16,8 @@ LINEUP_MAX_OLD = 0.75  # 3 in 4 teams on last game's lineup = DailyFaceoff isn't
 
 NAMES = (["Results not settled", "Actual starters not recorded"] + [f"{s} goalies incomplete" for s in GOALIE_SOURCES]
          + ["Starting goalie unknown at puck drop", "DailyFaceoff lineups out of date"])
+# the once-a-day run's data check (model.stale_inputs), listed with these on the dashboard's 'Data checks'
+MORNING = ["Goalie starts out of date", "Goalie stats out of date", "Skater stats out of date", "Team speed out of date"]
 
 
 def run(d, now=None):

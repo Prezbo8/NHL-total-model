@@ -548,7 +548,7 @@ days = os.listdir(SP + "site/days")
 visible = re.sub(r"<style>.*?</style>|<[^>]+>", " ", html, flags=re.S)
 check("index + a page per logged day", len(days) == real.date.nunique(), f"{len(days)} day pages")
 check("no 'nan' / 'None' shown on the page", not re.search(r"\bnan\b|\bNone\b", visible))
-check("header: logo + title + last model run time", re.search("<header class=\"hero\"><h1>" + re.escape(dashboard.BRAND) + r"NHL Total Model</h1>(<div class='lastrun'>.*?</div>)?</header>", html) is not None
+check("header: logo + title + last model run time", re.search("<header class=\"hero\"><h1>" + re.escape(dashboard.BRAND) + r"NHL Total Model</h1>(<div class='lastrun'>.*?</div>)?</header>", html, re.S) is not None
       and (dashboard.last_run() == "" or dashboard.last_run() in html))
 # reasoning text: every logged game plus awkward future cases (no line, missing goalie/rating/scores, push, both tired)
 nan = float("nan")
@@ -993,10 +993,14 @@ check("goalie starts: reads the NHL feed 100 rows a page, with the sort + factCa
       f"{len(_log)} rows in {len(_urls)} pages")
 
 # data freshness (model.stale_inputs): 4 games on 3 nights, the last night (Dec 3) may still lag
-_files = goalies.STARTS, goalies.GOALIE_GAMES, players.SKATERS
-goalies.STARTS, goalies.GOALIE_GAMES, players.SKATERS = SP + "fr_starts.csv", SP + "fr_gg.csv", SP + "fr_sk.csv"
-_games = pd.DataFrame({"season": 2026, "gameId": [1, 2, 3, 4], "gameDate": [20261201, 20261201, 20261202, 20261203]})
-def _fresh(drop_starts=(), drop_gg=(), skater_games=4):
+import speed as _speed
+_files = goalies.STARTS, goalies.GOALIE_GAMES, players.SKATERS, _speed.SPEED
+goalies.STARTS, goalies.GOALIE_GAMES, players.SKATERS, _speed.SPEED = (SP + "fr_starts.csv", SP + "fr_gg.csv", SP + "fr_sk.csv",
+                                                                     SP + "fr_speed.csv")
+_games = pd.DataFrame({"season": 2026, "gameId": [1, 2, 3, 4], "gameDate": [20261201, 20261201, 20261202, 20261203],
+                       "home": "BOS", "away": "NYR"})
+def _fresh(drop_starts=(), drop_gg=(), skater_games=4, speed_teams=("BOS", "NYR")):
+    pd.DataFrame({"season": 2025, "team": list(speed_teams)}).to_csv(_speed.SPEED, index=False)
     st = pd.DataFrame([(2026, gid, t, p, "G", 1) for gid in range(1, 5) for t, p in (("BOS", 10), ("NYR", 20)) if gid not in drop_starts],
                       columns=["season", "gameId", "team", "playerId", "name", "started"])
     st.to_csv(goalies.STARTS, index=False)
@@ -1007,8 +1011,9 @@ def _fresh(drop_starts=(), drop_gg=(), skater_games=4):
 try:
     _ok, _late = _fresh(), _fresh(drop_starts=[4], drop_gg=[(10, 4)], skater_games=3)
     _starts, _gg, _sk = _fresh(drop_starts=[3, 4]), _fresh(drop_gg=[(20, 2)]), _fresh(skater_games=2)
+    _spd = _fresh(speed_teams=("BOS",))
 finally:
-    goalies.STARTS, goalies.GOALIE_GAMES, players.SKATERS = _files
+    goalies.STARTS, goalies.GOALIE_GAMES, players.SKATERS, _speed.SPEED = _files
 check("data freshness: all inputs cover every game -> no problem; only last night's starts / goalie stats / skater "
       "games missing -> no problem (a feed a few minutes late)", _ok == {} and _late == {}, f"{_ok} {_late}")
 check("data freshness: an older game without its 2 starting goalies -> 'Goalie starts out of date' (Nov 20 - Dec 16 2026 "
@@ -1017,6 +1022,8 @@ check("data freshness: an older game without its 2 starting goalies -> 'Goalie s
 check("data freshness: an older goalie game without MoneyPuck stats -> 'Goalie stats out of date'; skater totals short of "
       "the games before last night -> 'Skater stats out of date'",
       list(_gg) == ["Goalie stats out of date"] and list(_sk) == ["Skater stats out of date"], f"{_gg} {_sk}")
+check("data freshness: a team of the season without last season's speed -> 'Team speed out of date'",
+      _spd == {"Team speed out of date": "no 2025-26 speed for NYR"}, str(_spd))
 
 # hourly self-check (selfcheck.run): what the runs produced, from the paper log
 import selfcheck
@@ -1049,6 +1056,26 @@ check("self-check: 3 in 4 teams of the last day on last game's lineup -> 'DailyF
       and _sc(*[_g(h, lineup=_old) for h in (6, 8)], *[_g(h) for h in (10, 12)]) == {})
 check("self-check + dashboard extras: every check name alerts without 5-minute retries (health.NO_RETRY)",
       set(selfcheck.NAMES) | set(health.SIDE) <= health.NO_RETRY)
+
+# the dashboard header's 'Data checks' (dashboard.data_checks): every check, from the latest once-a-day and hourly runs
+_dc_paths, _et_now = (SP + "dc_stats.json", SP + "dc_run.json"), pd.Timestamp.now(tz="America/New_York")
+def _dc(m_failed=(), h_failed=(), m_hours=1):
+    for p_, st_ in zip(_dc_paths, ({"at": (_et_now - pd.Timedelta(hours=m_hours)).isoformat(), "failed": list(m_failed)},
+                                   {"at": _et_now.strftime("%Y-%m-%d %H:%M EST"), "failed": list(h_failed)})):
+        with open(p_, "w") as f_:
+            json.dump(st_, f_)
+    return dashboard.data_checks(*_dc_paths)
+_all = _dc()
+check("Data checks (header): all 16 passing -> 'All 16 passing' ✓; the tooltip lists each by what passing means",
+      "All 16 passing" in _all and "runok" in _all and "✓ Past games settled" in _all and "✓ Goalie starts cover every game" in _all)
+_f1, _crash, _old = _dc(m_failed=["Goalie starts out of date"]), _dc(h_failed=["Self-check"]), _dc(m_hours=31)
+check("Data checks: a failing check -> 'N of 16 failing' ⚠ (✗ in the list); the self-check itself failing fails its 7; "
+      "a once-a-day run 30+ h old fails its 4",
+      "1 of 16 failing" in _f1 and "runbad" in _f1 and "✗ Goalie starts cover every game" in _f1
+      and "7 of 16 failing" in _crash and "4 of 16 failing" in _old, f"{_f1[-60:]} | {_crash[-60:]} | {_old[-60:]}")
+check("Data checks: every check name has a passing label (model.stale_inputs = selfcheck.MORNING, selfcheck, the extras)",
+      set(selfcheck.MORNING) | set(selfcheck.NAMES) | set(health.SIDE) == set(dashboard.CHECK_LABELS)
+      and set(_ok) | set(_starts) | set(_gg) | set(_sk) | set(_spd) <= set(selfcheck.MORNING))
 _mt = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "monthly.yml"), encoding="utf-8").read()
 check("monthly check: uses the stats run's MoneyPuck copy (downloads only if there's none); old loader is 2020+ only",
       "os.path.exists(model.DATA) or model.refresh_data()" in _mt and "assert model.refresh_data() or" not in _mt
