@@ -535,7 +535,8 @@ def stale_inputs(games, season):
     goalie files stayed at Nov 19, so this checks the data itself: each game needs both starting goalies, every goalie
     appearance its MoneyPuck stats, and the skater totals every game (18 skaters a side: games played / 36 = games;
     exact on Dec 17). The newest night may lag (MoneyPuck posts some goalie files minutes after the team file; a slow
-    NHL feed shouldn't cry wolf): a file stuck like Nov 19 fails the run two mornings later at the latest."""
+    NHL feed shouldn't cry wolf), so a stuck file fails the run once a second night of games is missing (replayed on
+    the real frozen files: quiet Nov 20 - 21, fails the morning of Nov 22 with 12 games missing; 0 problems on Dec 17)."""
     g = games[games.season == season]
     if g.empty:
         return {}
