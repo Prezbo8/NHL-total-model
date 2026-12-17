@@ -2666,6 +2666,49 @@ def stats_status(path=None):
             f"<span class='runmsg'>Not working: {e(', '.join(bad))}</span>")
 
 
+CHECK_LABELS = {  # each data check (named as it fails) -> what it means when it passes
+    "Goalie starts out of date": "Goalie starts cover every game", "Goalie stats out of date": "Goalie stats cover every game",
+    "Skater stats out of date": "Skater stats cover every game", "Team speed out of date": "Every team has last season's speed",
+    "Results not settled": "Past games settled", "Actual starters not recorded": "Actual starters recorded",
+    "DailyFaceoff goalies incomplete": "DailyFaceoff named the starters", "Rotowire goalies incomplete": "Rotowire named the starters",
+    "GoaliePost goalies incomplete": "GoaliePost named the starters",
+    "Starting goalie unknown at puck drop": "Every starter known at puck drop", "DailyFaceoff lineups out of date": "DailyFaceoff lineups current",
+    "Team rankings": "Team rankings saved", "Team form": "Form view saved", "Game notes form": "Game notes form saved",
+    "Key players": "Key players saved", "Projection moves": "Projection moves saved"}
+
+
+def data_checks(stats_path=None, run_path=None):
+    """Header 'Data checks': the data itself checked, not just whether each download worked (Nov 20 - Dec 16 2026 the
+    goalie files sat at Nov 19 while every run worked). ✓ when every check of the once-a-day run (model.stale_inputs) and
+    of the latest hourly run (selfcheck + the dashboard extras) passed; its tooltip lists each one. The once-a-day checks
+    count as failing once that run is 30+ hours old (as the MoneyPuck line)."""
+    import health
+    import selfcheck
+    try:
+        ms = json.load(open(stats_path or paths.data("stats_status.json")))
+        hs = json.load(open(run_path or paths.data("last_run_status.json")))
+        m_at = pd.Timestamp(ms["at"]).tz_convert("America/New_York")
+        h_at = pd.Timestamp(hs["at"].rsplit(" ", 1)[0])
+    except (OSError, ValueError, KeyError):
+        return ""
+    old = (pd.Timestamp.now(tz="America/New_York") - m_at).total_seconds() / 3600 > 30
+    groups = (("Once-a-day run", m_at, set(ms.get("failed") or []), "Data freshness check", selfcheck.MORNING, old),
+              ("Hourly run", h_at, set(hs.get("failed") or []), "Self-check", selfcheck.NAMES, False))
+    lines, bad, n = [], 0, 0
+    for title, at, failed, crash, names, stale in groups:
+        why = " — not run for 30+ hours" if stale else " — the check itself failed" if crash in failed else ""
+        lines.append(f"\n{title}, {at:%a %-I:%M %p}{why}:")
+        for name in names + ([] if title.startswith("Once") else list(health.SIDE)):
+            ok = name not in failed and not stale and not (crash in failed and name in names)
+            lines.append(f"{'✓' if ok else '✗'} {CHECK_LABELS.get(name, name)}")
+            bad, n = bad + (not ok), n + 1
+    head = (f"All {n} passing<span class='runok'>✓</span>" if not bad
+            else f"{bad} of {n} failing<span class='runbad'>⚠</span>")
+    text = ("Checks the data itself, not only that each download worked: every input must cover the games played, "
+            "and every source the teams that played. A failing check shows ⚠ here and opens an alert after 2 runs.\n" + "\n".join(lines))
+    return f"<div class='lrgrp'>{tip('Data checks', text, 'tr down')}<b>{head}</b></div>"
+
+
 DONE = paths.data("checkpoints_done.txt")  # one key per line (e.g. pace-100) hides that reminder once it's done
 
 
@@ -2690,7 +2733,7 @@ def build():
     stamp = ("<div class='lastrun'>"
              + (f"<div class='lrgrp'>{tip('MoneyPuck data', 'When MoneyPuck posted the data the model uses (team stats, goalie history, skater stats; also in the Supabase daily tables); checked = when the once-a-day run last looked for newer data. It runs from 8:00 AM Eastern and checks every 10 minutes until MoneyPuck has posted last night’s games (by 11:10 AM, before the 11:17 AM run), and again whenever an hourly run sees MoneyPuck has newer data. A model run starts right after it brings in new data. Games through = the newest game in that data.', 'tr down')}{mp}</div>" if mp else "")
              + f"<div class='lrgrp'>{tip('Odds, lineups & projections', 'When the hourly run last re-checked odds, goalies, lineups and injuries, and re-projected every game that had not started. It runs at 12:01 AM, every hour from 11:17 AM to 10:17 PM Eastern, and 15 minutes before each game.', 'tr down')}"
-             f"<b>{e(lr)}{run_status()}</b></div>{checkpoints(d)}</div>") if lr else ""
+             f"<b>{e(lr)}{run_status()}</b></div>{data_checks()}{checkpoints(d)}</div>") if lr else ""
     rk = rankings(d)
     body = f"""
 <header class="hero"><h1>{BRAND}NHL Total Model</h1>{stamp}</header>

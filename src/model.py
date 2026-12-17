@@ -536,7 +536,8 @@ def stale_inputs(games, season):
     appearance its MoneyPuck stats, and the skater totals every game (18 skaters a side: games played / 36 = games;
     exact on Dec 17). The newest night may lag (MoneyPuck posts some goalie files minutes after the team file; a slow
     NHL feed shouldn't cry wolf), so a stuck file fails the run once a second night of games is missing (replayed on
-    the real frozen files: quiet Nov 20 - 21, fails the morning of Nov 22 with 12 games missing; 0 problems on Dec 17)."""
+    the real frozen files: quiet Nov 20 - 21, fails the morning of Nov 22 with 12 games missing; 0 problems on Dec 17).
+    Also: every team of the season has last season's speed. The names are selfcheck.MORNING (the dashboard lists them)."""
     g = games[games.season == season]
     if g.empty:
         return {}
@@ -564,6 +565,13 @@ def stale_inputs(games, season):
     if played < len(before) - 0.5:
         out["Skater stats out of date"] = (f"skater totals cover {played:.0f} games, the team file has {len(before)} "
                                            "before last night")
+    import speed  # last season's team speed (NHL EDGE, fetched once a season): a team without it gets no speed effect
+    sp = pd.read_csv(speed.SPEED)
+    have = set(sp[sp.season == season - 1].team)
+    have |= {new for old, new in speed.CARRY.items() if old in have}  # a relocated franchise (Arizona -> Utah)
+    miss = sorted((set(g.home) | set(g.away)) - have)
+    if miss:
+        out["Team speed out of date"] = f"no {season - 1}-{season % 100:02d} speed for {', '.join(miss)}"
     return out
 
 
@@ -643,7 +651,7 @@ def daily_stats(day=None):
         for name, problem in (stale or {}).items():  # each one fails the run: dashboard ⚠ + source alert
             health._results[name] = problem
         if stale == {}:
-            health.note(f"✓ Data check: goalie starts, goalie stats and skater stats keep up with the team game file "
+            health.note(f"✓ Data check: goalie starts, goalie stats, skater stats and team speed keep up with the team game file "
                         f"({int((games.season == season).sum())} games this season)")
         try:
             rows = daily_results(games, season)
