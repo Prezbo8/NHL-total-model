@@ -19,8 +19,9 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import paths
+import selfcheck
 
-STATE = paths.data("source_health.json")
+STATE =paths.data("source_health.json")
 RETRY_FLAG = paths.data(".retry")
 LAST_STATUS = paths.data("last_run_status.json")  # the latest run's outcome, for the dashboard's ✓ by 'Last model run'
 WAITS = [15, 45, 90, 180]
@@ -30,7 +31,9 @@ ALERT_AFTER_SOURCE = {"DailyFaceoff goalies": 6, "DailyFaceoff lineups": 6}  # D
 # few times a week: alert only after ~30 min (Nov 14-Dec 5 2026: 36 of its 40 alerts closed within 19 min; 4 lasted 3-8 h)
 STALE_AFTER = 2 * 3600    # run alert: this run failed and no run has finished for this long
 RUN_ALERT = "Model runs failing"
-NO_RETRY = {"Supabase", "Daily stats"}   # alerts, but rerunning the hourly job wouldn't fix them
+# dashboard extras saved by every model run (model.today): a failure kept the last good ones with only a summary note
+SIDE = ("Team rankings", "Team form", "Game notes form", "Key players", "Projection moves")
+NO_RETRY = {"Supabase", "Daily stats", *SIDE, *selfcheck.NAMES}   # alerts, but rerunning the hourly job wouldn't fix them
 RETRY_HOURS = (11, 23)    # Eastern hours when a failing source starts a retry run (11 AM up to 11 PM)
 ET = ZoneInfo("America/New_York")
 _spent, _results = 0.0, {}

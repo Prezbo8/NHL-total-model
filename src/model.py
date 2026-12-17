@@ -567,6 +567,22 @@ def stale_inputs(games, season):
     return out
 
 
+def self_check():
+    """The hourly self-check (src/selfcheck.py) on the paper log, at the end of a live run: each of its checks becomes a
+    passing or failing health result. If the check itself crashes, 'Self-check' fails and the others keep their state."""
+    import health
+    import paper
+    import selfcheck
+    got = health.attempt("Self-check", lambda: selfcheck.run(paper.read_log()), waits=[])
+    if got is None:
+        return
+    for name in selfcheck.NAMES:
+        health._results[name] = got.get(name)
+    if not got:
+        health.note("✓ Self-check: past games settled, actual starters recorded, every goalie source and the lineups "
+                    "covered the teams that played")
+
+
 def daily_stats(day=None):
     """Once a day (python src/model.py stats = .github/workflows/moneypuck.yml; the keeper starts it at 8:00 AM Eastern
     and it checks every 10 min until MoneyPuck's data includes last night's games, until 11:10 AM, so the 11:17 AM run
@@ -741,6 +757,8 @@ def today(day=None, preview=False):
             return
         if postponed and day == date.today().isoformat():  # tonight's only games were postponed
             paper.remove_games(day, postponed)
+        if day == date.today().isoformat():  # no games tonight: past games still have to be settled
+            self_check()
         health.finish()
         return
     dfo = health.attempt("DailyFaceoff goalies", lambda: dailyfaceoff(day), {}, must=True)
@@ -808,9 +826,9 @@ def today(day=None, preview=False):
         return rows
     injured = health.attempt("ESPN injuries", espn, [], must=True)
     have_injuries = bool(injured)  # without the injury list, an injured player would look like one coming back
-    if espn_note:
+    if espn_note:  # the run uses the saved list (under 6 h old), but ESPN is down: a failing source (retries + alert)
         print(f"({espn_note[-1]})")
-        health.note(f"⚠ {espn_note[-1]}")
+        health._results["ESPN injuries"] = espn_note[-1]
     injured = confirm.add_rotowire_injuries(injured, rw_injuries)
     import lineups  # projected lineups (DailyFaceoff) vs official NHL rosters: healthy scratches, late changes
     playing = [t["abbrev"] for g in todays for t in (g["homeTeam"], g["awayTeam"])]
@@ -974,27 +992,30 @@ def today(day=None, preview=False):
         import store  # run history in Supabase (skipped when not configured; never stops the run)
         store.record_run(day, log_rows, sources={"dailyfaceoff": bool(dfo), "lines": bool(lines), "sportsbooks": bool(shop),
                                                  "lineups": bool(lineup_info), "injuries": bool(inj)})
-        def warn(msg):  # a side feature failed: shown in the run's Summary, never a retry (the projections are saved)
-            print(f"({msg})")
+        health._results.update(dict.fromkeys(health.SIDE))  # each saved fine unless warn() says otherwise
+
+        def warn(name, msg):  # a side feature failed: the dashboard keeps its last one, so it's a failing check
+            print(f"({msg})")  # (Not working line + alert after 2 runs; never a retry: health.NO_RETRY)
             health.note(f"⚠ {msg}")
+            health._results[name] = msg
         rk = None
         try:  # team rankings for the dashboard (each team vs a league-average opponent)
             rk = sm.team_rankings(project, set(games[games.season >= season - 1].home), season, games)
             rk.to_csv(paths.data("team_rankings.csv"), index=False)
             sm.save_rankings_day(rk, day)
         except Exception as e:
-            warn(f"Team rankings not saved ({type(e).__name__}: {e}): the dashboard keeps the last ones")
+            warn("Team rankings", f"Team rankings not saved ({type(e).__name__}: {e}): the dashboard keeps the last ones")
         try:  # over / under performance vs the model and vs xG + schedule faced, season + last 30/14/7 days (dashboard 'Form', context only)
             trends.team_form(proj, games, day, season, rk).to_csv(paths.data("team_form.csv"), index=False)
         except Exception as e:
-            warn(f"Team form not saved ({type(e).__name__}: {e}): the Form view keeps the last one")
+            warn("Team form", f"Team form not saved ({type(e).__name__}: {e}): the Form view keeps the last one")
         try:  # records, last 10, streaks, starters' season / last-5 numbers for the game notes (src/notes.py), frozen at puck drop
             import notes
             now_utc = pd.Timestamp.now(tz="UTC")
             notes.form_snapshot(day, standings, starters, {t["abbrev"] for g in todays if pd.Timestamp(g["startTimeUTC"]) <= now_utc
                                                            for t in (g["homeTeam"], g["awayTeam"])}, season)
         except Exception as e:
-            warn(f"Form for the game notes not saved ({type(e).__name__}: {e})")
+            warn("Game notes form", f"Form for the game notes not saved ({type(e).__name__}: {e})")
         try:  # each team's top 5 attackers / defenders and whether they play (dashboard 'Key players')
             rost = {t: (lineup_info.get(t) or {}).get("names") or {p: n for p, n, _ in lineups.nhl_roster(t)} for t in playing}
             kp = injuries.key_players({t: list(v) for t, v in rost.items()}, injured, lineup_info, season,
@@ -1014,14 +1035,14 @@ def today(day=None, preview=False):
             with open(path, "w") as f:
                 json.dump({"date": day, "teams": kp, "baseline": base, "changes": changes}, f, separators=(",", ":"))
         except Exception as e:
-            warn(f"Key players not saved ({type(e).__name__}: {e}): the dashboard keeps the last ones")
+            warn("Key players", f"Key players not saved ({type(e).__name__}: {e}): the dashboard keeps the last ones")
         try:  # how each game's projection moved today (dashboard 'How the projection moved'), frozen at puck drop
             import moves
             now_utc = pd.Timestamp.now(tz="UTC")
             moves.record(day, log_rows, {f"{g['awayTeam']['abbrev']}@{g['homeTeam']['abbrev']}" for g in todays
                                          if pd.Timestamp(g["startTimeUTC"]) <= now_utc})
         except Exception as e:
-            warn(f"Projection moves not saved ({type(e).__name__}: {e})")
+            warn("Projection moves", f"Projection moves not saved ({type(e).__name__}: {e})")
         try:  # games already under way: record who actually started (NHL box score)
             paper.update_actual_starters()
         except Exception as e:
@@ -1029,6 +1050,7 @@ def today(day=None, preview=False):
         store.sync_log(paper.read_log())
         print(f"(paper log: {added} new games, {upgraded} newly flagged, in {paper.LOG})")
         logged = (f"; logged {health.plural(added, 'new game')}" if added else "") + (f"; {upgraded} newly flagged" if upgraded else "")
+        self_check()
     health.note(f"✓ Projected {what}{logged}")
     bad = health.finish()
     print("(all data sources OK)" if not bad else f"(still failing after retries: {', '.join(bad)})")
