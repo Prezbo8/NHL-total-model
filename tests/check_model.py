@@ -1017,6 +1017,38 @@ check("data freshness: an older game without its 2 starting goalies -> 'Goalie s
 check("data freshness: an older goalie game without MoneyPuck stats -> 'Goalie stats out of date'; skater totals short of "
       "the games before last night -> 'Skater stats out of date'",
       list(_gg) == ["Goalie stats out of date"] and list(_sk) == ["Skater stats out of date"], f"{_gg} {_sk}")
+
+# hourly self-check (selfcheck.run): what the runs produced, from the paper log
+import selfcheck
+_now = pd.Timestamp("2026-12-17 20:00", tz="UTC")
+_ALL3 = "DailyFaceoff: ✓ (confirmed); Rotowire: ✓ (confirmed); GoaliePost: ✓ (confirmed)"
+_NO_GP = "DailyFaceoff: ✓ (confirmed); Rotowire: Joe Other (likely)"
+def _g(hours_ago, final=6.0, actual="A Goalie", src=_ALL3, lineup="Walt Ruff Dec 16 6:40 PM"):
+    return {"date": "2026-12-16", "away": "AAA", "home": "BBB", "start_utc": (_now - pd.Timedelta(hours=hours_ago)).isoformat(),
+            "final_total": final, "away_goalie_actual": actual, "home_goalie_actual": actual,
+            "away_goalie_src": src, "home_goalie_src": src, "away_lineup": lineup, "home_lineup": lineup}
+_sc = lambda *games: selfcheck.run(pd.DataFrame(list(games)), _now)
+_four = [_g(h) for h in (6, 8, 10, 12)]   # 4 settled games in the last day = 8 teams
+check("self-check: a clean log -> no problem; a game not started yet needs no score / starters",
+      _sc(*_four, _g(-3, final=None, actual=None)) == {}, str(_sc(*_four, _g(-3, final=None, actual=None))))
+check("self-check: a game started 6+ h ago with no final score -> 'Results not settled' (5 h: not yet)",
+      list(_sc(*_four, _g(7, final=None))) == ["Results not settled"] and _sc(*_four, _g(5, final=None)) == {})
+check("self-check: a game started 4+ h ago with no actual starter -> 'Actual starters not recorded' (3 h, or older than "
+      "the 7-day retry window: no)", list(_sc(*_four, _g(5, actual=None))) == ["Actual starters not recorded"]
+      and _sc(*_four, _g(3, actual=None)) == {} and _sc(*_four, _g(200, actual=None)) == {})
+_gp3, _gp2 = _sc(*[_g(h, src=_NO_GP) for h in (6, 8, 10)], _g(12)), _sc(*[_g(h, src=_NO_GP) for h in (6, 8)], *[_g(h) for h in (10, 12)])
+check("self-check: a goalie source naming a starter for under half the teams of the last day -> '<source> goalies "
+      "incomplete' (exactly half: no; under 3 games: not judged)",
+      list(_gp3) == ["GoaliePost goalies incomplete"] and "2 of the 8" in _gp3["GoaliePost goalies incomplete"]
+      and _gp2 == {} and _sc(*[_g(h, src=_NO_GP) for h in (6, 8)]) == {}, f"{_gp3} {_gp2}")
+check("self-check: a team no source named a starter for -> 'Starting goalie unknown at puck drop'",
+      list(_sc(*_four[:3], _g(12, src=None))) == ["Starting goalie unknown at puck drop"], str(_sc(*_four[:3], _g(12, src=None))))
+_old = "last game's lineup (--)"
+check("self-check: 3 in 4 teams of the last day on last game's lineup -> 'DailyFaceoff lineups out of date' (half: no)",
+      list(_sc(*[_g(h, lineup=_old) for h in (6, 8, 10)], _g(12))) == ["DailyFaceoff lineups out of date"]
+      and _sc(*[_g(h, lineup=_old) for h in (6, 8)], *[_g(h) for h in (10, 12)]) == {})
+check("self-check + dashboard extras: every check name alerts without 5-minute retries (health.NO_RETRY)",
+      set(selfcheck.NAMES) | set(health.SIDE) <= health.NO_RETRY)
 _mt = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "monthly.yml"), encoding="utf-8").read()
 check("monthly check: uses the stats run's MoneyPuck copy (downloads only if there's none); old loader is 2020+ only",
       "os.path.exists(model.DATA) or model.refresh_data()" in _mt and "assert model.refresh_data() or" not in _mt
