@@ -974,8 +974,23 @@ try:
     goalies.refresh([2026]); _kept = len(pd.read_csv(goalies.STARTS))
 finally:
     goalies.STARTS, goalies.GOALIE_GAMES, goalies.get = _gs, _gg, _get
-check("goalie starts: an empty answer from the NHL feed keeps the saved season (with a warning) instead of wiping it",
-      _kept == 100, f"{_kept} rows kept")
+_short = health._results.pop("NHL goalie starts 2026", None)
+check("goalie starts: an empty answer from the NHL feed keeps the saved season instead of wiping it, and counts as a "
+      "failing source (alert; Nov 20 - Dec 16 2026 a 100-row answer only left a note and froze the starts at Nov 19)",
+      _kept == 100 and "returned 0 rows" in (_short or ""), f"{_kept} rows kept; {_short}")
+_urls = []
+def _pages(url, tries=4):  # a fake feed with 250 goalie games, 100 a page
+    _urls.append(url); first = int(re.search(r"start=(\d+)", url).group(1))
+    return json.dumps({"total": 250, "data": [{"gameId": i} for i in range(first, min(first + 100, 250))]}).encode()
+goalies.get = _pages
+try:
+    _log = goalies.season_log("20262027")
+finally:
+    goalies.get = _get
+check("goalie starts: reads the NHL feed 100 rows a page, with the sort + factCayenneExp it requires since Dec 17 2026",
+      [r["gameId"] for r in _log] == list(range(250)) and len(_urls) == 3
+      and all("limit=100" in u and "sort=" in u and "factCayenneExp=" in u and "seasonId%3C=20262027" in u for u in _urls),
+      f"{len(_log)} rows in {len(_urls)} pages")
 _mt = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "monthly.yml"), encoding="utf-8").read()
 check("monthly check: uses the stats run's MoneyPuck copy (downloads only if there's none); old loader is 2020+ only",
       "os.path.exists(model.DATA) or model.refresh_data()" in _mt and "assert model.refresh_data() or" not in _mt
