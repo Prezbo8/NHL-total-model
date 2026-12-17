@@ -991,6 +991,32 @@ check("goalie starts: reads the NHL feed 100 rows a page, with the sort + factCa
       [r["gameId"] for r in _log] == list(range(250)) and len(_urls) == 3
       and all("limit=100" in u and "sort=" in u and "factCayenneExp=" in u and "seasonId%3C=20262027" in u for u in _urls),
       f"{len(_log)} rows in {len(_urls)} pages")
+
+# data freshness (model.stale_inputs): 4 games on 3 nights, the last night (Dec 3) may still lag
+_files = goalies.STARTS, goalies.GOALIE_GAMES, players.SKATERS
+goalies.STARTS, goalies.GOALIE_GAMES, players.SKATERS = SP + "fr_starts.csv", SP + "fr_gg.csv", SP + "fr_sk.csv"
+_games = pd.DataFrame({"season": 2026, "gameId": [1, 2, 3, 4], "gameDate": [20261201, 20261201, 20261202, 20261203]})
+def _fresh(drop_starts=(), drop_gg=(), skater_games=4):
+    st = pd.DataFrame([(2026, gid, t, p, "G", 1) for gid in range(1, 5) for t, p in (("BOS", 10), ("NYR", 20)) if gid not in drop_starts],
+                      columns=["season", "gameId", "team", "playerId", "name", "started"])
+    st.to_csv(goalies.STARTS, index=False)
+    pd.DataFrame([(p, 2026, gid, 0, "G", 1.0, 1) for gid in range(1, 5) for p in (10, 20) if (p, gid) not in drop_gg],
+                 columns=["playerId", "season", "gameId", "gameDate", "name", "xGoals", "goals"]).to_csv(goalies.GOALIE_GAMES, index=False)
+    pd.DataFrame({"season": 2026, "games_played": [36] * skater_games}).to_csv(players.SKATERS, index=False)
+    return m.stale_inputs(_games, 2026)
+try:
+    _ok, _late = _fresh(), _fresh(drop_starts=[4], drop_gg=[(10, 4)], skater_games=3)
+    _starts, _gg, _sk = _fresh(drop_starts=[3, 4]), _fresh(drop_gg=[(20, 2)]), _fresh(skater_games=2)
+finally:
+    goalies.STARTS, goalies.GOALIE_GAMES, players.SKATERS = _files
+check("data freshness: all inputs cover every game -> no problem; only last night's starts / goalie stats / skater "
+      "games missing -> no problem (a feed a few minutes late)", _ok == {} and _late == {}, f"{_ok} {_late}")
+check("data freshness: an older game without its 2 starting goalies -> 'Goalie starts out of date' (Nov 20 - Dec 16 2026 "
+      "the starts stayed at Nov 19 and every run said it worked)",
+      list(_starts) == ["Goalie starts out of date"] and "1 of 3 games" in _starts["Goalie starts out of date"], str(_starts))
+check("data freshness: an older goalie game without MoneyPuck stats -> 'Goalie stats out of date'; skater totals short of "
+      "the games before last night -> 'Skater stats out of date'",
+      list(_gg) == ["Goalie stats out of date"] and list(_sk) == ["Skater stats out of date"], f"{_gg} {_sk}")
 _mt = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "monthly.yml"), encoding="utf-8").read()
 check("monthly check: uses the stats run's MoneyPuck copy (downloads only if there's none); old loader is 2020+ only",
       "os.path.exists(model.DATA) or model.refresh_data()" in _mt and "assert model.refresh_data() or" not in _mt
