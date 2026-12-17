@@ -529,6 +529,44 @@ def wait_for_moneypuck(want, until, check, now, sleep, every=600):
         sleep(max(0, min(every, (until - now()).total_seconds())))
 
 
+def stale_inputs(games, season):
+    """{check: problem} for every once-a-day file that is behind MoneyPuck's team game file (`games`, the model's list
+    of played games, already checked to include last night's). Nov 20 - Dec 16 2026 every stats run 'worked' while the
+    goalie files stayed at Nov 19, so this checks the data itself: each game needs both starting goalies, every goalie
+    appearance its MoneyPuck stats, and the skater totals every game (18 skaters a side: games played / 36 = games;
+    exact on Dec 17). The newest night may lag (MoneyPuck posts some goalie files minutes after the team file; a slow
+    NHL feed shouldn't cry wolf), so a stuck file fails the run once a second night of games is missing (replayed on
+    the real frozen files: quiet Nov 20 - 21, fails the morning of Nov 22 with 12 games missing; 0 problems on Dec 17)."""
+    g = games[games.season == season]
+    if g.empty:
+        return {}
+    date_of = dict(zip(g.gameId.astype("int64"), g.gameDate.astype("int64")))
+    newest = max(date_of.values())
+    before = {gid for gid, d in date_of.items() if d < newest}  # games that can't be late any more
+    day = lambda gid: f"{pd.Timestamp(str(date_of[gid])):%b %-d}"
+    out = {}
+    st = pd.read_csv(goalies.STARTS)
+    st = st[st.season == season]
+    st = st[st.gameId.astype("int64").isin(set(date_of))]
+    two = st[st.started == 1].gameId.astype("int64").value_counts()
+    miss = sorted(gid for gid in before if two.get(gid, 0) != 2)
+    if miss:
+        out["Goalie starts out of date"] = (f"{len(miss)} of {len(before)} games before last night lack their 2 starting "
+                                            f"goalies (first: {day(miss[0])})")
+    gg = pd.read_csv(goalies.GOALIE_GAMES)
+    known = set(zip(gg.playerId.astype("int64"), gg.gameId.astype("int64")))
+    lag = sorted({gid for p, gid in zip(st.playerId.astype("int64"), st.gameId.astype("int64")) if gid in before and (p, gid) not in known})
+    if lag:
+        out["Goalie stats out of date"] = (f"{len(lag)} games before last night are missing a goalie's MoneyPuck stats "
+                                           f"(first: {day(lag[0])})")
+    sk = pd.read_csv(players.SKATERS)
+    played = sk[sk.season == season].games_played.sum() / 36
+    if played < len(before) - 0.5:
+        out["Skater stats out of date"] = (f"skater totals cover {played:.0f} games, the team file has {len(before)} "
+                                           "before last night")
+    return out
+
+
 def daily_stats(day=None):
     """Once a day (python src/model.py stats = .github/workflows/moneypuck.yml; the keeper starts it at 8:00 AM Eastern
     and it checks every 10 min until MoneyPuck's data includes last night's games, until 11:10 AM, so the 11:17 AM run
@@ -585,6 +623,12 @@ def daily_stats(day=None):
             health.note("✓ Skater stats refreshed (MoneyPuck)")
         if worked("NHL EDGE speed"):
             health.note("✓ Team speed up to date (NHL EDGE, last season's)")
+        stale = health.attempt("Data freshness check", lambda: stale_inputs(games, season), waits=[])
+        for name, problem in (stale or {}).items():  # each one fails the run: dashboard ⚠ + source alert
+            health._results[name] = problem
+        if stale == {}:
+            health.note(f"✓ Data check: goalie starts, goalie stats and skater stats keep up with the team game file "
+                        f"({int((games.season == season).sum())} games this season)")
         try:
             rows = daily_results(games, season)
         except Exception as e:
