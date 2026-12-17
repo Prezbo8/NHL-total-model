@@ -1055,7 +1055,43 @@ check("self-check: 3 in 4 teams of the last day on last game's lineup -> 'DailyF
       list(_sc(*[_g(h, lineup=_old) for h in (6, 8, 10)], _g(12))) == ["DailyFaceoff lineups out of date"]
       and _sc(*[_g(h, lineup=_old) for h in (6, 8)], *[_g(h) for h in (10, 12)]) == {})
 check("self-check + dashboard extras: every check name alerts without 5-minute retries (health.NO_RETRY)",
-      set(selfcheck.NAMES) | set(health.SIDE) <= health.NO_RETRY)
+      set(selfcheck.NAMES) | set(selfcheck.LINES) | set(health.SIDE) <= health.NO_RETRY)
+
+# betting lines (selfcheck.lines): the consensus vs the owner's books, Action Network's DraftKings vs ESPN's
+_L0, _L1 = selfcheck.LINES
+def _ln(t, o=-110, u=-110): return {"total": t, "over": o, "under": u}
+def _bk(t, o=-110, u=-110): return [("DK NJ", t, o, u), ("FanDuel NJ", t, o, u), ("BetMGM NJ", t, o, u)]
+_g3 = [("BOS", "STL"), ("CBJ", "SEA"), ("EDM", "DAL")]
+def _lc(cons, bks, es): return selfcheck.lines(dict(zip(_g3, cons)), dict(zip(_g3, bks)), dict(zip(_g3, es)))
+_out2 = _lc([_ln(6.5)] * 3, [_bk(6.5), _bk(6.0), _bk(6.0)], [_ln(6.5), _ln(6.0), _ln(6.0)])
+check("line check: lines that agree -> no problem; the consensus total outside all the owner's books on 2 games -> "
+      "'Consensus line off your books' (1 game, or inside the books' range: no)",
+      _lc([_ln(6.5)] * 3, [_bk(6.5)] * 3, [_ln(6.5)] * 3) == {}
+      and _out2 == {_L0: "the consensus is off all your books on 2 games: SEA@CBJ 6.5 (your books 6-6); DAL@EDM 6.5 (your books 6-6)"}
+      and _lc([_ln(6.5)] * 3, [_bk(6.5), _bk(6.5), _bk(6.0)], [_ln(6.5), _ln(6.5), _ln(6.0)]) == {}
+      and _lc([_ln(6.5)] * 3, [[("DK NJ", 6.0, -110, -110), ("FanDuel NJ", 7.0, -110, -110)]] * 3, [_ln(6.0)] * 3) == {}, str(_out2))
+_px = _lc([_ln(6.5, -105, -115)] * 3, [_bk(6.5, -150, 125)] * 2 + [_bk(6.5, -105, -115)], [_ln(6.5, -150, 125)] * 2 + [_ln(6.5, -105, -115)])
+check("line check: same total, the consensus over price 8+ points (no-vig) off the owner's books on 2 games -> failing "
+      "(3 points: no)",
+      list(_px) == [_L0] and "o6.5 -105 (your books -150, -150, -150)" in _px[_L0]
+      and _lc([_ln(6.5, -105, -115)] * 3, [_bk(6.5, -120, 100)] * 3, [_ln(6.5, -120, 100)] * 3) == {}, str(_px))
+_es2 = _lc([_ln(6.5)] * 3, [_bk(6.5)] * 3, [_ln(6.5), _ln(6.0), _ln(6.0)])
+check("line check: DraftKings' total differs between Action Network and ESPN on 2 games, or its price by 8+ points -> "
+      "'Action Network and ESPN lines disagree' (1 game: no; ESPN not answered or without an under price: not judged)",
+      _es2 == {_L1: "DraftKings differs on 2 games (one feed is behind): SEA@CBJ 6.5 vs ESPN 6; DAL@EDM 6.5 vs ESPN 6"}
+      and list(_lc([_ln(6.5)] * 3, [_bk(6.5)] * 3, [_ln(6.5), _ln(6.5, -160, 135), _ln(6.5, -160, 135)])) == [_L1]
+      and _lc([_ln(6.5)] * 3, [_bk(6.5)] * 3, [_ln(6.5), _ln(6.5), _ln(6.0)]) == {}
+      and selfcheck.lines(dict(zip(_g3, [_ln(6.5)] * 3)), dict(zip(_g3, [_bk(6.5)] * 3)), {}) == {}
+      and _lc([_ln(6.5)] * 3, [_bk(6.5)] * 3, [_ln(6.5), _ln(6.5, -160, None), _ln(6.5, -160, None)]) == {}, str(_es2))
+_was = {k: health._results.pop(k, None) for k in selfcheck.NAMES + selfcheck.LINES + ["Self-check"]}
+try:
+    m.self_check(dict(zip(_g3, [_ln(6.5)] * 3)), dict(zip(_g3, [_bk(6.0)] * 3)), {})
+    _got = {k: health._results.get(k) for k in selfcheck.LINES}
+finally:
+    for k, v in _was.items():
+        health._results.pop(k, None) if v is None else health._results.__setitem__(k, v)
+check("line check in a run (model.self_check): its results become failing / passing checks", _got[_L0] is not None
+      and "on 3 games" in _got[_L0] and _got[_L1] is None, str(_got))
 
 # the dashboard header's 'Data checks' (dashboard.data_checks): every check, from the latest once-a-day and hourly runs
 _dc_paths, _et_now = (SP + "dc_stats.json", SP + "dc_run.json"), pd.Timestamp.now(tz="America/New_York")
@@ -1066,15 +1102,16 @@ def _dc(m_failed=(), h_failed=(), m_hours=1):
             json.dump(st_, f_)
     return dashboard.data_checks(*_dc_paths)
 _all = _dc()
-check("Data checks (header): all 16 passing -> 'All 16 passing' ✓; the tooltip lists each by what passing means",
-      "All 16 passing" in _all and "runok" in _all and "✓ Past games settled" in _all and "✓ Goalie starts cover every game" in _all)
+check("Data checks (header): all 18 passing -> 'All 18 passing' ✓; the tooltip lists each by what passing means",
+      "All 18 passing" in _all and "runok" in _all and "✓ Past games settled" in _all and "✓ Goalie starts cover every game" in _all
+      and "✓ Consensus line matches your books" in _all)
 _f1, _crash, _old = _dc(m_failed=["Goalie starts out of date"]), _dc(h_failed=["Self-check"]), _dc(m_hours=31)
-check("Data checks: a failing check -> 'N of 16 failing' ⚠ (✗ in the list); the self-check itself failing fails its 7; "
+check("Data checks: a failing check -> 'N of 18 failing' ⚠ (✗ in the list); the self-check itself failing fails its 9; "
       "a once-a-day run 30+ h old fails its 4",
-      "1 of 16 failing" in _f1 and "runbad" in _f1 and "✗ Goalie starts cover every game" in _f1
-      and "7 of 16 failing" in _crash and "4 of 16 failing" in _old, f"{_f1[-60:]} | {_crash[-60:]} | {_old[-60:]}")
+      "1 of 18 failing" in _f1 and "runbad" in _f1 and "✗ Goalie starts cover every game" in _f1
+      and "9 of 18 failing" in _crash and "4 of 18 failing" in _old, f"{_f1[-60:]} | {_crash[-60:]} | {_old[-60:]}")
 check("Data checks: every check name has a passing label (model.stale_inputs = selfcheck.MORNING, selfcheck, the extras)",
-      set(selfcheck.MORNING) | set(selfcheck.NAMES) | set(health.SIDE) == set(dashboard.CHECK_LABELS)
+      set(selfcheck.MORNING) | set(selfcheck.NAMES) | set(selfcheck.LINES) | set(health.SIDE) == set(dashboard.CHECK_LABELS)
       and set(_ok) | set(_starts) | set(_gg) | set(_sk) | set(_spd) <= set(selfcheck.MORNING))
 _mt = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "monthly.yml"), encoding="utf-8").read()
 check("monthly check: uses the stats run's MoneyPuck copy (downloads only if there's none); old loader is 2020+ only",

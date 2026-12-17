@@ -1,7 +1,8 @@
 """Hourly self-check, at the end of every model run: checks what the runs PRODUCED (the paper log), not whether each
 fetch 'worked'. Nov 20 - Dec 16 2026 every run worked while the goalie files stayed at Nov 19, so this asks the data:
 are past games settled, are actual starters recorded, did each goalie source and DailyFaceoff's lineups really cover
-the teams that played. Each problem is a failing check (model.today -> health): the dashboard's 'Not working' line and
+the teams that played; and do tonight's betting lines agree with the owner's books and a second feed (lines()).
+Each problem is a failing check (model.today -> health): the dashboard's 'Not working' line and
 an alert after 2 runs in a row (no 5-minute retries: health.NO_RETRY). The morning data check is model.stale_inputs."""
 import pandas as pd
 
@@ -18,6 +19,12 @@ NAMES = (["Results not settled", "Actual starters not recorded"] + [f"{s} goalie
          + ["Starting goalie unknown at puck drop", "DailyFaceoff lineups out of date"])
 # the once-a-day run's data check (model.stale_inputs), listed with these on the dashboard's 'Data checks'
 MORNING = ["Goalie starts out of date", "Goalie stats out of date", "Skater stats out of date", "Team speed out of date"]
+
+# betting lines (lines(), tonight's games not started): a line that still arrives but is wrong or stuck
+LINE_GAMES = 2   # games off before a check fails. Closing lines 2023-26 (500 nights): the consensus total outside all
+                 # the owner's books on 2+ games of a night 0 times; Dec 17-18 2026 live: 16 of 16 games identical
+LINE_GAP = 0.08  # a price is off past 8 points of no-vig over chance (closing lines: 2+ such games on 1 night in 500)
+LINES = ["Consensus line off your books", "Action Network and ESPN lines disagree"]
 
 
 def run(d, now=None):
@@ -50,4 +57,40 @@ def run(d, now=None):
     k = int((lu.isna() | lu.astype(str).str.lower().str.startswith("last game")).sum())
     if k >= LINEUP_MAX_OLD * n:
         out["DailyFaceoff lineups out of date"] = f"{k} of the {n} teams that played in the last {LOOKBACK_HOURS} h used last game's lineup"
+    return out
+
+
+def _fair(over, under):
+    """The over's no-vig win chance from American prices (-110/-110 -> 0.5)."""
+    p = lambda x: 100 / (x + 100) if x > 0 else -x / (-x + 100)
+    return p(over) / (p(over) + p(under))
+
+
+def lines(consensus, books, espn):
+    """{check name: problem} for tonight's games not started. The consensus line is checked against the owner's own
+    books (both arrive in one Action Network answer, so a broken consensus shows), and Action Network's DraftKings
+    against ESPN's DraftKings (a second feed: if all of Action Network froze, its books would still agree with its
+    consensus). consensus: {(home, away): line}; books: {(home, away): [(book, total, over, under)]} (model's 'shop');
+    espn: {(home, away): line}, {} when ESPN didn't answer (that check is skipped). Warnings only: the run keeps using
+    the consensus line."""
+    off, apart = [], []
+    for (h, a), c in sorted(consensus.items()):
+        mine = books.get((h, a)) or []
+        tot = [t for _, t, _, _ in mine]
+        same = [(o, u) for _, t, o, u in mine if t == c["total"]]
+        if tot and not min(tot) <= c["total"] <= max(tot):
+            off.append(f"{a}@{h} {c['total']:g} (your books {min(tot):g}-{max(tot):g})")
+        elif same and abs(_fair(c["over"], c["under"]) - pd.Series([_fair(o, u) for o, u in same]).median()) > LINE_GAP:
+            off.append(f"{a}@{h} o{c['total']:g} {c['over']:+d} (your books {', '.join(f'{o:+d}' for o, _ in same)})")
+        dk, e = next((x for x in mine if x[0].split(" ")[0] in ("DK", "DraftKings")), None), espn.get((h, a))
+        if dk and e:
+            if dk[1] != e["total"]:
+                apart.append(f"{a}@{h} {dk[1]:g} vs ESPN {e['total']:g}")
+            elif e.get("under") is not None and abs(_fair(dk[2], dk[3]) - _fair(e["over"], e["under"])) > LINE_GAP:
+                apart.append(f"{a}@{h} o{dk[1]:g} {dk[2]:+d} vs ESPN {e['over']:+d}")
+    out = {}
+    if len(off) >= LINE_GAMES:
+        out[LINES[0]] = f"the consensus is off all your books on {len(off)} games: " + "; ".join(off)
+    if len(apart) >= LINE_GAMES:
+        out[LINES[1]] = f"DraftKings differs on {len(apart)} games (one feed is behind): " + "; ".join(apart)
     return out

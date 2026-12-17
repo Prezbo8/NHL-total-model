@@ -33,7 +33,7 @@ STALE_AFTER = 2 * 3600    # run alert: this run failed and no run has finished f
 RUN_ALERT = "Model runs failing"
 # dashboard extras saved by every model run (model.today): a failure kept the last good ones with only a summary note
 SIDE = ("Team rankings", "Team form", "Game notes form", "Key players", "Projection moves")
-NO_RETRY = {"Supabase", "Daily stats", *SIDE, *selfcheck.NAMES}   # alerts, but rerunning the hourly job wouldn't fix them
+NO_RETRY = {"Supabase", "Daily stats", *SIDE, *selfcheck.NAMES, *selfcheck.LINES}  # alerts, but rerunning the hourly job wouldn't fix them
 RETRY_HOURS = (11, 23)    # Eastern hours when a failing source starts a retry run (11 AM up to 11 PM)
 ET = ZoneInfo("America/New_York")
 _spent, _results = 0.0, {}
