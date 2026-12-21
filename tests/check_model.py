@@ -1149,6 +1149,19 @@ check("rule check: the same game is called with its own season's cutoffs (great 
       "below 4.5), and the live tiers are put back after",
       list(_rcalls["current"]) == ["SLAM", "PASS"] and list(_rcalls["combined"]) == ["SLAM", "1U"] and dashboard.TIERS == _tiers_before,
       str({k: list(v) for k, v in _rcalls.items()}))
+_rcx, _data_dir = {"n": 3, "w": 2, "l": 1, "p": 0, "over": 0.667, "roi": 0.1, "units": 0.3}, paths.DATA_DIR
+with open(SP + "rule_check.json", "w") as f_:
+    json.dump({"date": "2027-01-05", "picks": 75, "alt_ev_sum": 4.2, "cutoffs": {"2021": {"ev": [], "gadj": [], "alt": 4.1}},
+               "backtest": {"current|SLAM|close|all": _rcx}, "live": {}}, f_)
+try:
+    paths.DATA_DIR = SP.rstrip("/")
+    _rch = dashboard.rule_check()
+finally:
+    paths.DATA_DIR = _data_dir
+_rcl, _rcc = re.findall(r"<td class='num' data-l='([^']*)'", _rch), re.findall(r"<th>([^<]*)</th>", _rch)[1:]
+check("rule check table: every value cell carries its column's name (a phone stacks the table into one card per call, "
+      "each value beside its name: no sideways scrolling)",
+      "class='rc-t'" in _rch and len(_rcc) == 5 and _rcl == _rcc * 5, f"{len(_rcl)} {_rcl[:6]} {_rcc}")
 
 # the dashboard header's 'Data checks' (dashboard.data_checks): every check, from the latest once-a-day and hourly runs
 _dc_paths, _et_now = (SP + "dc_stats.json", SP + "dc_run.json"), pd.Timestamp.now(tz="America/New_York")

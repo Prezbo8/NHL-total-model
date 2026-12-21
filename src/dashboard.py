@@ -1277,25 +1277,27 @@ def rule_check():
     b, lv = rc["backtest"], rc["live"]
     names = {"current": "Current: SLAM both good/great, 1U needs a great team", "combined": f"Combined 5v5 above {rc['alt_ev_sum']:.2f}"}
     alt_lines = ", ".join(f"{s}-{int(s) % 100 + 1:02d} {v['alt']:.2f}" for s, v in rc["cutoffs"].items())
+    cols = ("2021-26 at close", "2021-23 close", "2023-26 close", "2021-26 at open", "This season (live)")
 
-    def cell(x, units=True):
+    def cell(x, col, units=True):  # data-l: the column's name, shown beside the value when a phone stacks the table
         if not x or not x["n"]:
-            return "<td class='num'>–</td>"
+            return f"<td class='num' data-l='{col}'>–</td>"
         roi = x["roi"] * 100
-        return (f"<td class='num'>{x['w']}-{x['l']}-{x['p']}<br><span class='muted small'>{x['over']:.1%} · "
-                f"<span class='{'pos' if roi > 0 else 'neg'}'>{pct(roi)}</span>{f' · {x['units']:+.1f}u' if units else ''}</span></td>")
+        return (f"<td class='num' data-l='{col}'><span>{x['w']}-{x['l']}-{x['p']}<br><span class='muted small'>{x['over']:.1%} · "
+                f"<span class='{'pos' if roi > 0 else 'neg'}'>{pct(roi)}</span>{f' · {x['units']:+.1f}u' if units else ''}</span></span></td>")
     rows = ""
     for c in ("SLAM", "1U", "PASS"):
         for rule in ("current", "combined"):
             k = f"{rule}|{c}"
             if c == "PASS" and rule == "combined":
                 continue
-            rows += (f"<tr><td><b>{c}</b> · {names[rule]}</td>{cell(b.get(k + '|close|all'))}{cell(b.get(k + '|close|2021-23'), False)}"
-                     f"{cell(b.get(k + '|close|2023-26'), False)}{cell(b.get(k + '|open|all'))}{cell(lv.get(k))}</tr>")
+            rows += (f"<tr><td><b>{c}</b> · {names[rule]}</td>{cell(b.get(k + '|close|all'), cols[0])}"
+                     f"{cell(b.get(k + '|close|2021-23'), cols[1], False)}{cell(b.get(k + '|close|2023-26'), cols[2], False)}"
+                     f"{cell(b.get(k + '|open|all'), cols[3])}{cell(lv.get(k), cols[4])}</tr>")
     return f"""<p class='sub'>Run {e(rc['date'])}, when the paper log reached {rc['picks']} settled picks. Report only: the calls
       on this page still use the current rule.</p>
-      <div class='scroll'><table><thead><tr><th>Call · SLAM rule</th><th>2021-26 at close</th><th>2021-23 close</th>
-      <th>2023-26 close</th><th>2021-26 at open</th><th>This season (live)</th></tr></thead><tbody>{rows}</tbody></table></div>
+      <div class='scroll'><table class='rc-t'><thead><tr><th>Call · SLAM rule</th>{''.join(f'<th>{h}</th>' for h in cols)}</tr></thead>
+      <tbody>{rows}</tbody></table></div>
       <ul class='notes'><li>Each cell: won-lost-push over the line, then over %, ROI and units (1 unit per bet).</li>
       <li>Same flag and goalie AVOID for both rules. The combined rule has no PASS: every other flagged game is SLAM or 1U by combined 5v5. PASS rows count as overs (how they would have done if bet).</li>
       <li>This season = last pre-game call at its line, as the results table grades it.</li>
@@ -2391,6 +2393,7 @@ table.tg-t td.tm img,table.tg-t td.tm picture{vertical-align:middle;margin:0 4px
 .rk-mstats{display:none}.tg-res-m{display:none}@media (max-width:760px){table.rk-t .rk-x,table.tg-t .tg-x{display:none}table.tg-t th,table.tg-t td{padding:4px 3px!important;font-size:11px}table.tg-t th{white-space:normal;font-size:9px;letter-spacing:0}table.tg-t td.tm img,table.tg-t td.tm picture{display:none}.tg-res-m{display:block;margin-top:2px}table.tg-t td{white-space:normal}table.tg-t .callpill{font-size:9.5px;padding:1px 5px}tr.rk-detail>td{padding-left:4px!important;padding-right:4px!important}.rk-mstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:4px 0 10px}.rk-ms{display:flex;align-items:baseline;gap:6px;padding:5px 8px;border-radius:6px;background:var(--ice);font-size:12px}.rk-ms span:first-child{flex:1;color:var(--ink);font-weight:600}.rk-ms .small{opacity:.8}.rk-ms.t-great{background:rgba(22,163,74,.50)}.rk-ms.t-good{background:rgba(22,163,74,.22)}.rk-ms.t-mid{background:rgba(234,179,8,.28)}.rk-ms.t-bad{background:rgba(220,38,38,.22)}.rk-ms.t-trash{background:rgba(220,38,38,.50)}}
 @media (max-width:380px){.scroll table th,.scroll table td{padding:4px 2px}.scroll table td{font-size:10.5px}.scroll table th{font-size:8.5px;letter-spacing:0}}
 @media (max-width:760px){.gtable,.legend.tbl-only{display:none}.mcards{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}.mc{min-width:0}}
+@media (max-width:760px){.scroll table.rc-t,.scroll table.rc-t tbody,.scroll table.rc-t tr,.scroll table.rc-t td{display:block;width:auto}.scroll table.rc-t thead{display:none}.scroll table.rc-t tr{padding:8px 0;border-bottom:1px solid var(--line)}.scroll table.rc-t td{border:0;padding:3px 2px;white-space:normal;font-size:13px}.scroll table.rc-t td.num{display:flex;justify-content:space-between;align-items:baseline;gap:12px;text-align:right}.scroll table.rc-t td.num::before{content:attr(data-l);color:var(--muted);font-size:12px;text-align:left;flex:none}}
 .mc{background:var(--card);border:2px solid color-mix(in srgb,var(--muted) 45%,transparent);border-radius:12px;padding:12px 12px 8px}
 .mc.flagged{border-color:var(--gold)}
 .mc-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.mc-top .gtime{font-size:15px}
