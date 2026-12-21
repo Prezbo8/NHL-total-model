@@ -1104,6 +1104,28 @@ finally:
 check("line check in a run (model.self_check): its results become failing / passing checks", _got[_L0] is not None
       and "on 3 games" in _got[_L0] and _got[_L1] is None, str(_got))
 
+# 75-pick SLAM rule check (rule_check): every backtest season graded with cutoffs from the seasons before it only
+import rule_check
+_rp = pd.DataFrame([{"season": s, "home_ev": 1.6 + 0.1 * (s - 2020) + i / 200, "away_ev": 1.6 + 0.1 * (s - 2020) + i / 200,
+                     "home_gadj": -0.05 + i / 1000, "away_gadj": -0.05 + i / 1000} for s in range(2020, 2026) for i in range(100)])
+_fc = rule_check.fair_cutoffs(_rp, [2021, 2025])
+_quint = lambda ss: [round(v, 9) for v in pd.concat([_rp[_rp.season.isin(ss)].home_ev] * 2).quantile([0.2, 0.4, 0.6, 0.8])]
+_share = lambda ss, line: ((_rp[_rp.season.isin(ss)].home_ev * 2) > line).mean()
+check("rule check: a season's 5v5 cutoffs come from the two seasons before it only (2021-22: 2020-21); the combined "
+      "line keeps 4.20's share of 2024-26 games",
+      [round(v, 9) for v in _fc[2021][0]["ev"]] == _quint([2020]) and [round(v, 9) for v in _fc[2025][0]["ev"]] == _quint([2023, 2024])
+      and abs(_share([2023, 2024], _fc[2025][1]) - _share(rule_check.LIVE_SEASONS, rule_check.ALT_EV_SUM)) < 0.01,
+      f"{_fc[2021]} {_fc[2025]}")
+_g4 = (-0.05, -0.03, -0.01, 0.0)
+_rd = pd.DataFrame([{"season": s, "away_ev": 2.0, "home_ev": 2.0, "away_gadj": 0.04, "home_gadj": 0.04} for s in (2021, 2025)])
+_tiers_before = dict(dashboard.TIERS)
+_rcalls = rule_check.fair_calls(_rd, {2021: ({"ev": (1.0, 1.2, 1.4, 1.6), "gadj": _g4}, 3.0),
+                                      2025: ({"ev": (2.5, 2.6, 2.7, 2.8), "gadj": _g4}, 4.5)})
+check("rule check: the same game is called with its own season's cutoffs (great vs trash 5v5; combined 4.0 above 3.0 vs "
+      "below 4.5), and the live tiers are put back after",
+      list(_rcalls["current"]) == ["SLAM", "PASS"] and list(_rcalls["combined"]) == ["SLAM", "1U"] and dashboard.TIERS == _tiers_before,
+      str({k: list(v) for k, v in _rcalls.items()}))
+
 # the dashboard header's 'Data checks' (dashboard.data_checks): every check, from the latest once-a-day and hourly runs
 _dc_paths, _et_now = (SP + "dc_stats.json", SP + "dc_run.json"), pd.Timestamp.now(tz="America/New_York")
 def _dc(m_failed=(), h_failed=(), m_hours=1):

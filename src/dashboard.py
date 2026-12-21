@@ -1276,6 +1276,7 @@ def rule_check():
     rc = json.load(open(path))
     b, lv = rc["backtest"], rc["live"]
     names = {"current": "Current: SLAM both good/great, 1U needs a great team", "combined": f"Combined 5v5 above {rc['alt_ev_sum']:.2f}"}
+    alt_lines = ", ".join(f"{s}-{int(s) % 100 + 1:02d} {v['alt']:.2f}" for s, v in rc["cutoffs"].items())
 
     def cell(x, units=True):
         if not x or not x["n"]:
@@ -1297,7 +1298,10 @@ def rule_check():
       <th>2023-26 close</th><th>2021-26 at open</th><th>This season (live)</th></tr></thead><tbody>{rows}</tbody></table></div>
       <ul class='notes'><li>Each cell: won-lost-push over the line, then over %, ROI and units (1 unit per bet).</li>
       <li>Same flag and goalie AVOID for both rules. The combined rule has no PASS: every other flagged game is SLAM or 1U by combined 5v5. PASS rows count as overs (how they would have done if bet).</li>
-      <li>This season = last pre-game call at its line, as the results table grades it.</li></ul>"""
+      <li>This season = last pre-game call at its line, as the results table grades it.</li>
+      <li>Backtest seasons are graded fairly: each uses tier cutoffs from the two seasons before it only, the way this
+      season's come from 2024-26, for both rules. The combined rule's {rc['alt_ev_sum']:.2f} is the top part of
+      2024-26 games, so each season uses the same top part of its two earlier seasons: {e(alt_lines)}.</li></ul>"""
 
 
 RANK_STATS = [  # (key, header, decimals, explanation); per game, all situations unless noted
