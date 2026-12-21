@@ -345,10 +345,10 @@ try:
     _dg, _ds = m.dailyfaceoff("2026-12-21"), lineups.team_slugs("2026-12-21")
     _n_one = len(_dfo_calls)
     m.urllib.request.urlopen = lambda *a, **k: (_dfo_calls.append(1), _dfo_page([]))[1]
-    m.dfo_goalie_page("2026-12-22"), m.dfo_goalie_page("2026-12-22")
+    lineups.goalie_page("2026-12-22"), lineups.goalie_page("2026-12-22")
 finally:
     m.urllib.request.urlopen = _dfo_open
-    m._dfo_pages.clear()
+    lineups._goalie_pages.clear()
 check("DailyFaceoff's starting-goalies page: downloaded once a run for the goalies and the lineup pages' team slugs; an "
       "empty page isn't kept (a retry downloads it again)",
       _n_one == 1 and _dg.get(m.norm_name("Edmonton Oilers")) == ("Stuart Skinner", "Confirmed")

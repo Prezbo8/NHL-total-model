@@ -11,7 +11,6 @@ based on goals saved above expected (MoneyPuck).
 """
 import json
 import os
-import re
 import sys
 import urllib.request
 from datetime import date, datetime, timedelta
@@ -386,23 +385,11 @@ def squash_name(s):
     return " ".join(s.replace(".", "").lower().split())
 
 
-_dfo_pages = {}  # day -> DailyFaceoff's starting-goalies games: one download a run for the goalies and lineups.team_slugs
-
-
-def dfo_goalie_page(day):
-    """The games on DailyFaceoff's starting-goalies page for `day`. Kept once read, so the run's second user
-    (lineups.team_slugs) doesn't ask DailyFaceoff again; an empty or failed read isn't kept, so a retry downloads again."""
-    if not _dfo_pages.get(day):
-        html = urllib.request.urlopen(fetch(f"https://www.dailyfaceoff.com/starting-goalies/{day}"), timeout=30).read().decode()
-        _dfo_pages[day] = json.loads(re.search(r'__NEXT_DATA__" type="application/json">(.*?)</script>', html).group(1))[
-            "props"]["pageProps"]["data"]
-    return _dfo_pages[day]
-
-
 def dailyfaceoff(day):
     """Projected/confirmed starters: {normalized team name: (goalie name, status)}"""
+    import lineups  # the page is kept there (lineups.goalie_page): the lineups' team slugs read the same download
     out = {}
-    for g in dfo_goalie_page(day):
+    for g in lineups.goalie_page(day):
         for side in ("home", "away"):
             out[norm_name(g[f"{side}TeamName"])] = (g[f"{side}GoalieName"], g[f"{side}NewsStrengthName"] or "Unconfirmed")
     return out
