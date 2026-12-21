@@ -1030,16 +1030,22 @@ import selfcheck
 _now = pd.Timestamp("2026-12-17 20:00", tz="UTC")
 _ALL3 = "DailyFaceoff: ✓ (confirmed); Rotowire: ✓ (confirmed); GoaliePost: ✓ (confirmed)"
 _NO_GP = "DailyFaceoff: ✓ (confirmed); Rotowire: Joe Other (likely)"
-def _g(hours_ago, final=6.0, actual="A Goalie", src=_ALL3, lineup="Walt Ruff Dec 16 6:40 PM"):
-    return {"date": "2026-12-16", "away": "AAA", "home": "BBB", "start_utc": (_now - pd.Timedelta(hours=hours_ago)).isoformat(),
+def _g(hours_ago, final=6.0, actual="A Goalie", src=_ALL3, lineup="Walt Ruff Dec 16 6:40 PM", date="2026-12-16"):
+    # updated_at = the run that last saved the row: 15 min before puck drop (the pre-game run), Eastern like the real log
+    return {"date": date, "away": "AAA", "home": "BBB", "start_utc": (_now - pd.Timedelta(hours=hours_ago)).isoformat(),
             "final_total": final, "away_goalie_actual": actual, "home_goalie_actual": actual,
-            "away_goalie_src": src, "home_goalie_src": src, "away_lineup": lineup, "home_lineup": lineup}
+            "away_goalie_src": src, "home_goalie_src": src, "away_lineup": lineup, "home_lineup": lineup,
+            "updated_at": (_now - pd.Timedelta(hours=hours_ago, minutes=15)).tz_convert("America/New_York").strftime("%Y-%m-%d %H:%M")}
 _sc = lambda *games: selfcheck.run(pd.DataFrame(list(games)), _now)
 _four = [_g(h) for h in (6, 8, 10, 12)]   # 4 settled games in the last day = 8 teams
 check("self-check: a clean log -> no problem; a game not started yet needs no score / starters",
       _sc(*_four, _g(-3, final=None, actual=None)) == {}, str(_sc(*_four, _g(-3, final=None, actual=None))))
 check("self-check: a game started 6+ h ago with no final score -> 'Results not settled' (5 h: not yet)",
       list(_sc(*_four, _g(7, final=None))) == ["Results not settled"] and _sc(*_four, _g(5, final=None)) == {})
+_today = _sc(*_four, _g(7, final=None, date="2026-12-17"))
+check("self-check: TODAY's game started 6+ h ago (8 AM start, 3 PM now) with no final score -> no problem: every run "
+      "settles only the games from before today, so it waits for the 12:01 AM run (Dec 18-20 2026 false alarms)",
+      _today == {}, str(_today))
 check("self-check: a game started 4+ h ago with no actual starter -> 'Actual starters not recorded' (3 h, or older than "
       "the 7-day retry window: no)", list(_sc(*_four, _g(5, actual=None))) == ["Actual starters not recorded"]
       and _sc(*_four, _g(3, actual=None)) == {} and _sc(*_four, _g(200, actual=None)) == {})
@@ -1054,6 +1060,11 @@ _old = "last game's lineup (--)"
 check("self-check: 3 in 4 teams of the last day on last game's lineup -> 'DailyFaceoff lineups out of date' (half: no)",
       list(_sc(*[_g(h, lineup=_old) for h in (6, 8, 10)], _g(12))) == ["DailyFaceoff lineups out of date"]
       and _sc(*[_g(h, lineup=_old) for h in (6, 8)], *[_g(h) for h in (10, 12)]) == {})
+_one = (_sc(*[_g(6, src=_NO_GP)] * 3, _g(12)), _sc(*[_g(6, lineup=_old)] * 3, _g(12)))
+_two = _sc(_g(6, src=_NO_GP), _g(6, src=_NO_GP), _g(7, src=_NO_GP), _g(12))
+check("self-check: the same gaps all saved by ONE run (one slate's pre-game run while DailyFaceoff refused GitHub) -> no "
+      "problem; saved by runs an hour apart -> failing (one bad run can't fail a check for the next 24 h)",
+      _one == ({}, {}) and list(_two) == ["GoaliePost goalies incomplete"], f"{_one} {_two}")
 check("self-check + dashboard extras: every check name alerts without 5-minute retries (health.NO_RETRY)",
       set(selfcheck.NAMES) | set(selfcheck.LINES) | set(health.SIDE) <= health.NO_RETRY)
 
