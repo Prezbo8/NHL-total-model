@@ -11,7 +11,6 @@ based on goals saved above expected (MoneyPuck).
 """
 import json
 import os
-import re
 import sys
 import urllib.request
 from datetime import date, datetime, timedelta
@@ -388,10 +387,9 @@ def squash_name(s):
 
 def dailyfaceoff(day):
     """Projected/confirmed starters: {normalized team name: (goalie name, status)}"""
-    html = urllib.request.urlopen(fetch(f"https://www.dailyfaceoff.com/starting-goalies/{day}"), timeout=30).read().decode()
-    data = json.loads(re.search(r'__NEXT_DATA__" type="application/json">(.*?)</script>', html).group(1))
+    import lineups  # the page is kept there (lineups.goalie_page): the lineups' team slugs read the same download
     out = {}
-    for g in data["props"]["pageProps"]["data"]:
+    for g in lineups.goalie_page(day):
         for side in ("home", "away"):
             out[norm_name(g[f"{side}TeamName"])] = (g[f"{side}GoalieName"], g[f"{side}NewsStrengthName"] or "Unconfirmed")
     return out
@@ -774,10 +772,19 @@ def today(day=None, preview=False):
         health.finish()
         return
     dfo = health.attempt("DailyFaceoff goalies", lambda: dailyfaceoff(day), {}, must=True)
+    an = {}  # Action Network's scoreboard: one download for the opening line, the current line and every book's line
+
+    def an_rows(parse):
+        """parse(this run's scoreboard). An empty or failed one isn't kept, so a retry downloads it again (as before)."""
+        data = an.pop("data", None) or odds.scoreboard(date.fromisoformat(day))
+        rows = parse(data)
+        if rows:
+            an["data"] = data
+        return rows
     lines = {}
     for book, label in ((30, "open"), (15, "now")):
-        rows = health.attempt(f"Action Network {label} lines",
-                              lambda b=book: odds.day_games(date.fromisoformat(day), b, completed_only=False), [], must=True)
+        rows = health.attempt(f"Action Network {label} lines", lambda b=book: an_rows(
+            lambda data: odds.day_games(date.fromisoformat(day), b, completed_only=False, data=data)), [], must=True)
         for r in rows:
             key = (grade.ABBR.get(r["home"], r["home"]), grade.ABBR.get(r["away"], r["away"]))
             lines.setdefault(key, {})[label] = r
@@ -786,7 +793,7 @@ def today(day=None, preview=False):
 
     def all_books():
         names = books.book_names()
-        return [(r, names) for r in books.day_all_books(date.fromisoformat(day), completed_only=False)]
+        return [(r, names) for r in an_rows(lambda data: books.day_all_books(date.fromisoformat(day), completed_only=False, data=data))]
     for r, names in health.attempt("Sportsbook lines", all_books, [], must=True):
         if r["book"] in books.NOT_BOOKS:
             continue
@@ -850,9 +857,12 @@ def today(day=None, preview=False):
     injured = confirm.add_rotowire_injuries(injured, rw_injuries)
     import lineups  # projected lineups (DailyFaceoff) vs official NHL rosters: healthy scratches, late changes
     playing = [t["abbrev"] for g in todays for t in (g["homeTeam"], g["awayTeam"])]
-    lineup_info = health.attempt("DailyFaceoff lineups", lambda: lineups.outs(day, playing), {}, must=True)
+    # lineups, rosters and club stats only for games not started: a started game's log row, run history, projection
+    # moves, key players and notes are frozen at puck drop, so nothing reads them (no request = none refused)
+    to_play = [t for k in upcoming for t in k]
+    lineup_info = health.attempt("DailyFaceoff lineups", lambda: lineups.outs(day, to_play), {}, must=True) if to_play else {}
     injured = injuries.merge_lineups(injured, lineup_info)
-    team_gp = health.attempt("NHL team skater games", lambda: injuries.team_gp(playing, season), {}, must=True)
+    team_gp = health.attempt("NHL team skater games", lambda: injuries.team_gp(to_play, season), {}, must=True) if to_play else {}
     tg = injuries.team_games_this_season(games, season)
     try:  # remove missing regulars, replace with replacement-level players
         inj = injuries.adjustments(injured, season, tg, team_gp)
@@ -864,9 +874,9 @@ def today(day=None, preview=False):
     # No usable lineup = an empty roster: no back / new credit for that team, traded-away players still come off.
     back = {}
     if have_injuries:
-        rosters = {t: lineups.dressed(lineup_info.get(t)) for t in playing}
-        if [t for t in playing if not rosters[t]]:
-            print(f"(no DailyFaceoff lineup for {', '.join(t for t in playing if not rosters[t])}: no returning-player credit)")
+        rosters = {t: lineups.dressed(lineup_info.get(t)) for t in to_play}
+        if [t for t in to_play if not rosters[t]]:
+            print(f"(no DailyFaceoff lineup for {', '.join(t for t in to_play if not rosters[t])}: no returning-player credit)")
         try:
             back = injuries.arrivals(season, tg, team_gp, rosters, {t: v.get("ids", set()) for t, v in inj.items()})
         except Exception as e:
@@ -1035,15 +1045,17 @@ def today(day=None, preview=False):
         except Exception as e:
             warn("Game notes form", f"Form for the game notes not saved ({type(e).__name__}: {e})")
         try:  # each team's top 5 attackers / defenders and whether they play (dashboard 'Key players')
-            rost = {t: (lineup_info.get(t) or {}).get("names") or {p: n for p, n, _ in lineups.nhl_roster(t)} for t in playing}
-            kp = injuries.key_players({t: list(v) for t, v in rost.items()}, injured, lineup_info, season,
-                                      injuries.team_games_this_season(games, season), team_gp=team_gp,
-                                      names={p: n for v in rost.values() for p, n in v.items()})
             path = paths.data(f"key_players/{day}.json")  # one file per day, kept for the results pages
             old = json.load(open(path)) if os.path.exists(path) else {}
             now_utc = pd.Timestamp.now(tz="UTC")
             started = {t["abbrev"] for g in todays if pd.Timestamp(g["startTimeUTC"]) <= now_utc for t in (g["homeTeam"], g["awayTeam"])}
-            kp = {t: old["teams"][t] if t in started and t in old.get("teams", {}) else v for t, v in kp.items()}  # frozen at puck drop
+            frozen = {t: old["teams"][t] for t in playing if t in started and t in old.get("teams", {})}  # as at puck drop
+            rost = {t: (lineup_info.get(t) or {}).get("names") or {p: n for p, n, _ in lineups.nhl_roster(t)}
+                    for t in playing if t not in frozen}  # a frozen team's roster isn't asked for
+            kp = injuries.key_players({t: list(v) for t, v in rost.items()}, injured, lineup_info, season,
+                                      injuries.team_games_this_season(games, season), team_gp=team_gp,
+                                      names={p: n for v in rost.values() for p, n in v.items()})
+            kp = {t: frozen[t] if t in frozen else kp[t] for t in playing if t in frozen or t in kp}
             at = pd.Timestamp.now(tz="America/New_York").strftime("%-I:%M %p")
             base = old.get("baseline") or {"at": at, "teams": {}}  # the day's first run: top-3 attackers and their status
             for t, v in kp.items():

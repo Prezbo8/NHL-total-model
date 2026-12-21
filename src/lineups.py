@@ -21,11 +21,23 @@ def _next_data(url):
     return json.loads(re.search(r'__NEXT_DATA__" type="application/json">(.*?)</script>', html).group(1))
 
 
+_goalie_pages = {}  # day -> DailyFaceoff's starting-goalies games: one download a run for model.dailyfaceoff and team_slugs
+
+
+def goalie_page(day):
+    """The games on DailyFaceoff's starting-goalies page for `day`, kept once read: the run's goalies (model.dailyfaceoff)
+    and the lineup pages' team slugs share one download. Kept here, not in model.py: run as `python src/model.py`, that
+    file's globals are a second copy of the `model` imported above. An empty or failed read isn't kept (a retry downloads)."""
+    if not _goalie_pages.get(day):
+        _goalie_pages[day] = _next_data(f"https://www.dailyfaceoff.com/starting-goalies/{day}")["props"]["pageProps"]["data"]
+    return _goalie_pages[day]
+
+
 def team_slugs(day):
     """{NHL abbreviation: DailyFaceoff team slug} for teams playing on `day`."""
     from teams import TEAMS
     by_name = {m.norm_name(v): k for k, v in TEAMS.items()}
-    games = _next_data(f"https://www.dailyfaceoff.com/starting-goalies/{day}")["props"]["pageProps"]["data"]
+    games = goalie_page(day)  # the page the goalies were just read from: not downloaded again
     return {by_name[m.norm_name(g[s + "TeamName"])]: g[s + "TeamSlug"]
             for g in games for s in ("home", "away") if m.norm_name(g[s + "TeamName"]) in by_name}
 
