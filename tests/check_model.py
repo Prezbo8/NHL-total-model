@@ -334,6 +334,25 @@ check("DailyFaceoff nickname (Matthew = NHL Matt Savoie) is not a scratch", [n f
 check("returning-player credit only for DailyFaceoff's listed skaters (lineups.dressed): Hyman, not listed, gets none; no lineup = nobody",
       lineups.dressed(_eo) == {1: "Matt Savoie", 2: "Player 3"} and lineups.dressed(None) == {} and lineups.dressed({}) == {},
       str(lineups.dressed(_eo)))
+_dfo_calls, _dfo_games = [], [{"homeTeamName": "Edmonton Oilers", "awayTeamName": "Calgary Flames", "homeTeamSlug": "edmonton-oilers",
+                               "awayTeamSlug": "calgary-flames", "homeGoalieName": "Stuart Skinner", "awayGoalieName": "Dustin Wolf",
+                               "homeNewsStrengthName": "Confirmed", "awayNewsStrengthName": None}]
+_dfo_open = m.urllib.request.urlopen
+_dfo_page = lambda g: io.BytesIO(('<script id="__NEXT_DATA__" type="application/json">'
+                                  + json.dumps({"props": {"pageProps": {"data": g}}}) + "</script>").encode())
+try:
+    m.urllib.request.urlopen = lambda *a, **k: (_dfo_calls.append(1), _dfo_page(_dfo_games))[1]
+    _dg, _ds = m.dailyfaceoff("2026-12-21"), lineups.team_slugs("2026-12-21")
+    _n_one = len(_dfo_calls)
+    m.urllib.request.urlopen = lambda *a, **k: (_dfo_calls.append(1), _dfo_page([]))[1]
+    m.dfo_goalie_page("2026-12-22"), m.dfo_goalie_page("2026-12-22")
+finally:
+    m.urllib.request.urlopen = _dfo_open
+    m._dfo_pages.clear()
+check("DailyFaceoff's starting-goalies page: downloaded once a run for the goalies and the lineup pages' team slugs; an "
+      "empty page isn't kept (a retry downloads it again)",
+      _n_one == 1 and _dg.get(m.norm_name("Edmonton Oilers")) == ("Stuart Skinner", "Confirmed")
+      and _ds == {"EDM": "edmonton-oilers", "CGY": "calgary-flames"} and len(_dfo_calls) == 3, f"{_n_one} {_dg} {_ds} {len(_dfo_calls)}")
 bl = {"COL": [{"name": "A", "status": "in", "impact": 0.05}, {"name": "B", "status": "out", "impact": 0.03}]}
 lc = injuries.lineup_changes(bl, {"COL": {"off": [{"name": "A", "status": ""}, {"name": "B", "status": "in"}], "def": []}}, {}, "1:00 PM")
 check("lineup flag: no lineup posted is not a change, out -> in is", [c["name"] for c in lc.get("COL", [])] == ["B"])

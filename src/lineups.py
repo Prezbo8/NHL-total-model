@@ -25,7 +25,7 @@ def team_slugs(day):
     """{NHL abbreviation: DailyFaceoff team slug} for teams playing on `day`."""
     from teams import TEAMS
     by_name = {m.norm_name(v): k for k, v in TEAMS.items()}
-    games = _next_data(f"https://www.dailyfaceoff.com/starting-goalies/{day}")["props"]["pageProps"]["data"]
+    games = m.dfo_goalie_page(day)  # the page the goalies were just read from: not downloaded again
     return {by_name[m.norm_name(g[s + "TeamName"])]: g[s + "TeamSlug"]
             for g in games for s in ("home", "away") if m.norm_name(g[s + "TeamName"]) in by_name}
 
