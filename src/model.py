@@ -532,9 +532,11 @@ def stale_inputs(games, season):
     of played games, already checked to include last night's). Nov 20 - Dec 16 2026 every stats run 'worked' while the
     goalie files stayed at Nov 19, so this checks the data itself: each game needs both starting goalies, every goalie
     appearance its MoneyPuck stats, and the skater totals every game (18 skaters a side: games played / 36 = games, within
-    2: a team dressing 17 leaves the count short, whole seasons 2020-26 by 0.2-1.4 games). The newest night may lag (MoneyPuck posts some goalie files minutes after the team file; a slow
-    NHL feed shouldn't cry wolf), so a stuck file fails the run once a second night of games is missing (replayed on
-    the real frozen files: quiet Nov 20 - 21, fails the morning of Nov 22 with 12 games missing; 0 problems on Dec 17).
+    2: a team dressing 17 leaves the count short, whole seasons 2020-26 by 0.2-1.4 games). The newest night may lag
+    (MoneyPuck posts some goalie files minutes after the team file; a slow NHL feed shouldn't cry wolf), so a stuck file
+    fails the run once a second night of games is missing (replayed on the real frozen files: quiet Nov 20 - 21, fails
+    the morning of Nov 22 with 12 games missing; 0 problems on Dec 17). The skater count: a night later when the first
+    missing night had only 1-2 games (replayed from every game night 2020-26: 34 of 1,095).
     Also: every team of the season has last season's speed. The names are selfcheck.MORNING (the dashboard lists them)."""
     g = games[games.season == season]
     if g.empty:
