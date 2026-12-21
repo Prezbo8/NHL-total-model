@@ -371,7 +371,10 @@ def report():
         c = s.clv.dropna()
         if len(c):
             print(f"line moved toward our over by close: {(c > 0).mean():.0%} of {len(c)} (backtest: ~75%+ is good)")
-        print("\nbacktest (2021-26, 2020+ data): about 54% wins / +2.8% ROI at the opening line, about 55% / +3.0% at the close, ~+2 pts more at the best book. Judge after ~50-75 flagged picks, not before.")
+        import dashboard  # the Backtest tab's numbers (pinned by the Tests workflow), so this can't go stale
+        bt = dashboard.BACKTEST_TOTAL
+        print(f"\nbacktest (2021-26, 2020+ data): {bt[1]:+.1f}% ROI at the opening line ({bt[0]} bets), {bt[3]:+.1f}% at the "
+              f"close ({bt[2]}). Judge after ~50-75 flagged picks, not before.")
         print(s[["date", "away", "home", "bet_total", "bet_over", "best_book", "best_total", "best_over", "close_total",
                  "final_total", "result", "profit", "profit_best", "clv"]]
               .tail(15).to_string(index=False))

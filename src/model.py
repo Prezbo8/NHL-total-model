@@ -531,8 +531,8 @@ def stale_inputs(games, season):
     """{check: problem} for every once-a-day file that is behind MoneyPuck's team game file (`games`, the model's list
     of played games, already checked to include last night's). Nov 20 - Dec 16 2026 every stats run 'worked' while the
     goalie files stayed at Nov 19, so this checks the data itself: each game needs both starting goalies, every goalie
-    appearance its MoneyPuck stats, and the skater totals every game (18 skaters a side: games played / 36 = games;
-    exact on Dec 17). The newest night may lag (MoneyPuck posts some goalie files minutes after the team file; a slow
+    appearance its MoneyPuck stats, and the skater totals every game (18 skaters a side: games played / 36 = games, within
+    2: a team dressing 17 leaves the count short, whole seasons 2020-26 by 0.2-1.4 games). The newest night may lag (MoneyPuck posts some goalie files minutes after the team file; a slow
     NHL feed shouldn't cry wolf), so a stuck file fails the run once a second night of games is missing (replayed on
     the real frozen files: quiet Nov 20 - 21, fails the morning of Nov 22 with 12 games missing; 0 problems on Dec 17).
     Also: every team of the season has last season's speed. The names are selfcheck.MORNING (the dashboard lists them)."""
@@ -560,7 +560,7 @@ def stale_inputs(games, season):
                                            f"(first: {day(lag[0])})")
     sk = pd.read_csv(players.SKATERS)
     played = sk[sk.season == season].games_played.sum() / 36
-    if played < len(before) - 0.5:
+    if played < len(before) - 2:  # 2 games of slack: teams dressing 17 skaters leave whole seasons short (2020-26: 0.2-1.4)
         out["Skater stats out of date"] = (f"skater totals cover {played:.0f} games, the team file has {len(before)} "
                                            "before last night")
     import speed  # last season's team speed (NHL EDGE, fetched once a season): a team without it gets no speed effect
@@ -998,9 +998,10 @@ def today(day=None, preview=False):
         log_rows[-1]["call"] = dashboard.call(SimpleNamespace(**log_rows[-1]), bool(flag))  # saved: later tier changes never rewrite it
     print("\n(goalie % = share of expected goals stopped beyond average; higher = better)")
     print("OVER FLAG = both teams high-scoring (marked +) and the line is 6 or 6.5. Overs only, never 5.5.")
-    print("Always bet the 'best over' book: line shopping added ~+2 pts ROI in the backtest.")
-    print("Model uses 2020-21 onward only. Tested 2021-26: +2.8% ROI at open, +3.0% at close, 54-55% wins"
-          " (+2 pts more with line shopping). Small, unproven edge: judge it on live paper trading.")
+    print("Always bet the 'best over' book: the same over at a better price.")
+    bt = dashboard.BACKTEST_TOTAL  # the Backtest tab's numbers (pinned by the Tests workflow), so this can't go stale
+    print(f"Model uses 2020-21 onward only. Tested 2021-26: {bt[1]:+.1f}% ROI at the open ({bt[0]} bets), {bt[3]:+.1f}% at "
+          f"the close ({bt[2]}). Small, unproven edge: judge it on live paper trading.")
     print("\nTODAY'S FLAGS: " + ("; ".join(flagged) if flagged else "none"))
     what = f"{health.plural(len(log_rows), 'game')} for {date.fromisoformat(day):%a, %b %-d}" if log_rows else f"no NHL games on {date.fromisoformat(day):%a, %b %-d}"
     what += ("; flags: " + "; ".join(flagged)) if flagged else "; no flags" if log_rows else ""

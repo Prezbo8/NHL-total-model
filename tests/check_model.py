@@ -1025,11 +1025,12 @@ def _fresh(drop_starts=(), drop_gg=(), skater_games=4, speed_teams=("BOS", "NYR"
     st.to_csv(goalies.STARTS, index=False)
     pd.DataFrame([(p, 2026, gid, 0, "G", 1.0, 1) for gid in range(1, 5) for p in (10, 20) if (p, gid) not in drop_gg],
                  columns=["playerId", "season", "gameId", "gameDate", "name", "xGoals", "goals"]).to_csv(goalies.GOALIE_GAMES, index=False)
-    pd.DataFrame({"season": 2026, "games_played": [36] * skater_games}).to_csv(players.SKATERS, index=False)
+    pd.DataFrame({"season": 2026, "games_played": [36 * skater_games]}).to_csv(players.SKATERS, index=False)  # / 36 = games
     return m.stale_inputs(_games, 2026)
 try:
     _ok, _late = _fresh(), _fresh(drop_starts=[4], drop_gg=[(10, 4)], skater_games=3)
-    _starts, _gg, _sk = _fresh(drop_starts=[3, 4]), _fresh(drop_gg=[(20, 2)]), _fresh(skater_games=2)
+    _starts, _gg, _sk = _fresh(drop_starts=[3, 4]), _fresh(drop_gg=[(20, 2)]), _fresh(skater_games=0.5)
+    _short = _fresh(skater_games=1.5)  # last night lagging AND a season of 17-skater games (2020-21: 1.44 short)
     _spd = _fresh(speed_teams=("BOS",))
 finally:
     goalies.STARTS, goalies.GOALIE_GAMES, players.SKATERS, _speed.SPEED = _files
@@ -1041,6 +1042,10 @@ check("data freshness: an older game without its 2 starting goalies -> 'Goalie s
 check("data freshness: an older goalie game without MoneyPuck stats -> 'Goalie stats out of date'; skater totals short of "
       "the games before last night -> 'Skater stats out of date'",
       list(_gg) == ["Goalie stats out of date"] and list(_sk) == ["Skater stats out of date"], f"{_gg} {_sk}")
+check("data freshness: skater totals up to 2 games short of the games before last night -> no problem (teams dressing "
+      "17 skaters leave whole seasons short: 2020-26 by 0.2-1.4 games); 2.5 short -> 'Skater stats out of date'",
+      _short == {} and "the team file has 3 before last night" in _sk.get("Skater stats out of date", ""),
+      f"{_short} {_sk}")
 check("data freshness: a team of the season without last season's speed -> 'Team speed out of date'",
       _spd == {"Team speed out of date": "no 2025-26 speed for NYR"}, str(_spd))
 
