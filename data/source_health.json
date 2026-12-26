@@ -1,7 +1,7 @@
 {
  "Action Network and ESPN lines disagree": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "Action Network now lines": {
   "consecutive_failures": 0,
@@ -13,7 +13,7 @@
  },
  "Actual starters not recorded": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "Betting lines": {
   "consecutive_failures": 0,
@@ -21,13 +21,13 @@
  },
  "Consensus line off your books": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "Daily stats": {
   "consecutive_failures": 0,
   "last_error": "RuntimeError: stats run at 2026-12-17T08:06-05:00 failed: Goalie data",
   "last_failed": "2026-12-17 14:17 EST",
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "DailyFaceoff goalies": {
   "consecutive_failures": 0,
@@ -37,7 +37,7 @@
  },
  "DailyFaceoff goalies incomplete": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "DailyFaceoff lineups": {
   "consecutive_failures": 0,
@@ -47,7 +47,7 @@
  },
  "DailyFaceoff lineups out of date": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "ESPN injuries": {
   "consecutive_failures": 0,
@@ -71,7 +71,7 @@
  },
  "GoaliePost goalies incomplete": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "Key players": {
   "consecutive_failures": 0,
@@ -91,15 +91,15 @@
  },
  "NHL schedule": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "NHL schedule (yesterday)": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "NHL standings": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "NHL team skater games": {
   "consecutive_failures": 0,
@@ -113,7 +113,7 @@
   "consecutive_failures": 0,
   "last_error": "2 games started 6+ hours ago have no final score (first: 2026-12-20 OTT@CHI)",
   "last_failed": "2026-12-20 22:17 EST",
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "Rotowire": {
   "consecutive_failures": 0,
@@ -121,11 +121,11 @@
  },
  "Rotowire goalies incomplete": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "Self-check": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "Sportsbook lines": {
   "consecutive_failures": 0,
@@ -133,7 +133,7 @@
  },
  "Starting goalie unknown at puck drop": {
   "consecutive_failures": 0,
-  "last_ok": "2026-12-25 20:17 EST"
+  "last_ok": "2026-12-25 21:17 EST"
  },
  "Supabase": {
   "consecutive_failures": 0,
